@@ -17,7 +17,6 @@ against a datasheet in this project.
 | Question | Answer |
 |---|---|
 | What is it for? | Talk to the W-30's built-in ROM monitor from a PC: read memory (`R`), print the monitor banner (`M`), and — later, with care — write memory (`W`), fill (`I`), run code (`G`). |
-| Why not use the Focusrite 4x4? | A USB-MIDI interface delivers MIDI *messages* to the PC through the MIDI driver. It does not appear as a COM port, and bytes without a MIDI status byte (all plain ASCII, < 0x80) are probably discarded `[H]`. A terminal needs a real serial port. |
 | What does this adapter do? | It converts between a normal 5 V UART signal (from a USB-UART module) and the MIDI **5 mA current loop** the W-30 sockets use. |
 | What does it give the project? | Evidence about the real unit: banner and memory contents read live, which can upgrade emulator results (`INFERRED`) to `CONFIRMED`. It does **not** replace an EPROM programmer: ROM cannot be changed this way (Track A hardware tests stay out of reach). |
 | What is it *not*? | Not a MIDI interface for music (it would need running status/timing care), and not a disk loader. |
@@ -98,19 +97,19 @@ unused inputs and /OE → GND). Do not build it unless Test 2 fails and Test 1 p
 
 ## 3. Components
 
-| Ref | Part | Value / note | Electrokit article | Status |
-|---|---|---|---|---|
-| — | USB-UART module | Waveshare "USB TO TTL (D)", FT232RNL, 3.3 V / 5 V switch, four female Dupont leads | 41035670 | ordered |
-| IC1 | 6N138 | optocoupler, DIP-8 | (see your order) | ordered |
-| R1, R4, R5 | resistor | 220 Ω, 5 %, 0.25 W (red red brown gold) | (see your order) | check value with multimeter |
-| R2 | resistor | 270 Ω, 5 %, 0.25 W (red violet brown gold) | (see your order) | check value with multimeter |
-| C1 | capacitor | 100 nF ceramic, Y5V, 5 mm pitch | 41003038 | ordered (substitute: 2.54 mm version was out of stock) |
-| D1 | diode | **1N4001** (substitute; 1N4148 was out of stock) or 1N4148 elsewhere | 40310001 | ordered; either type works here |
-| T1, T2 | screw terminals | 2-pole, 2.54 mm pitch, breadboard-compatible | (see your order) | ordered |
-| — | MIDI/DIN cable | 5-pin DIN, 180°, cut in the middle → two plugs with ~0.5 m of wire each (or two cables) | (see your order) | ordered |
-| — | breadboard | 830-point style, rows a–j, two rails top and bottom | (see your order) | ordered |
-| — | jumper wires | male-male, several colours | (see your order) | ordered |
-| (opt.) | 74HCT125N | only for Variant B | — | only if bought |
+| Ref | Part | Value / note | Electrokit article |
+|---|---|---|---|
+| — | USB-UART module | Waveshare "USB TO TTL (D)", FT232RNL, 3.3 V / 5 V switch, four female Dupont leads | 41035670 |
+| IC1 | 6N138 | optocoupler, DIP-8 | (see your order) |
+| R1, R4, R5 | resistor | 220 Ω, 5 %, 0.25 W (red red brown gold) | (see your order) |
+| R2 | resistor | 270 Ω, 5 %, 0.25 W (red violet brown gold) | (see your order) |
+| C1 | capacitor | 100 nF ceramic, Y5V, 5 mm pitch | 41003038 |
+| D1 | diode | **1N4001** (substitute; 1N4148 was out of stock) or 1N4148 elsewhere | 40310001 |
+| T1, T2 | screw terminals | 2-pole, 2.54 mm pitch, breadboard-compatible | (see your order) |
+| — | MIDI/DIN cable | 5-pin DIN, 180°, cut in the middle → two plugs with ~0.5 m of wire each (or two cables) | (see your order) |
+| — | breadboard | 830-point style, rows a–j, two rails top and bottom | (see your order) |
+| — | jumper wires | male-male, several colours | (see your order) |
+| (opt.) | 74HCT125N | only for Variant B | — |
 
 Article numbers marked "see your order" were not recorded in the project; do not guess them.
 The three numbers above are from the shopping list made earlier (`[C]` that the numbers were given then; stock may change).
