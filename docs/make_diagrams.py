@@ -19,7 +19,7 @@ OUT = Path(__file__).resolve().parent
 # 1. DESIGN DATA
 # ----------------------------------------------------------------------------------------------
 # Schematic netlist. Terminal names: MOD.* = USB-UART module leads, ICn.pin, Rn.pin, Cn.pin,
-# D1.A (anode) / D1.K (cathode, striped end), T1/T2 = screw-terminal poles (1 = DIN pin 4 wire, 2 = DIN pin 5 wire).
+# D1.A (anode) / D1.K (cathode, striped end), T1/T2 = the two cable-wire holes (1 = DIN pin 4 wire, 2 = DIN pin 5 wire; an optional screw terminal can sit on them).
 NETLIST = {
     "+5V":   ["MOD.VCC", "IC1.8", "C1.1", "R2.1", "R4.1"],
     "GND":   ["MOD.GND", "IC1.5", "C1.2"],
@@ -34,7 +34,7 @@ NETLIST = {
 UNUSED = ["IC1.1", "IC1.4", "IC1.7"]            # NC pins - must not be wired to anything
 
 # Breadboard placement: terminal -> hole (column 1..30, row). Rows: a-e = lower half, f-j = upper half,
-# 'T+' / 'T-' = top power rails. (The IC straddles the centre gap: pins 1-4 in row e, pins 8-5 in row f.)
+# 'T-' (top row) / 'T+' (below it) = top power rails. (The IC straddles the centre gap: pins 1-4 in row e, pins 8-5 in row f.)
 PLACEMENT = {
     "IC1.1": (14, "e"), "IC1.2": (15, "e"), "IC1.3": (16, "e"), "IC1.4": (17, "e"),
     "IC1.5": (17, "f"), "IC1.6": (16, "f"), "IC1.7": (15, "f"), "IC1.8": (14, "f"),
@@ -159,7 +159,10 @@ def check_design():
 # ----------------------------------------------------------------------------------------------
 FONT = "Arial, Helvetica, sans-serif"
 COL = {"red": "#d62728", "black": "#1a1a1a", "blue": "#1f77b4", "green": "#2ca02c",
-       "orange": "#ff7f0e", "gold": "#d4a017", "violet": "#8e44ad", "grey": "#888"}
+       "orange": "#ff7f0e", "gold": "#d4a017", "violet": "#8e44ad", "grey": "#888",
+       "white": "#ffffff", "yellow": "#f2c200"}
+# Wire colour of each DIN pin on the owner's cable [C] (stated by the owner, 2026-11-02; both plug halves assumed identical).
+DIN_WIRE = {1: "red", 4: "white", 2: "yellow", 5: "green", 3: "blue"}
 
 
 def esc(s):
@@ -265,8 +268,8 @@ def schematic():
     terminal(s, 70, 205, 64, 240, "J1 = T1", [(250, "4"), (410, "5")])
     s.text(70, 466, "DIN-IN stub: cut MIDI cable, half A", 11, fill="#444")
     s.text(70, 481, "plug end -> W-30 MIDI OUT socket", 11, fill="#444")
-    s.text(70, 500, "pin 4 wire colour: ____________", 11, fill="#444")
-    s.text(70, 516, "pin 5 wire colour: ____________", 11, fill="#444")
+    s.text(70, 500, f"pin 4 wire colour: {DIN_WIRE[4]}", 11, fill="#444")
+    s.text(70, 516, f"pin 5 wire colour: {DIN_WIRE[5]}", 11, fill="#444")
     # R1
     s.line(134 - 12 + 12, 250, 222, 250)
     res_h(s, 250, 250, "R1", "220 Ω")
@@ -337,8 +340,8 @@ def schematic():
     terminal(s, 70, 605, 64, 160, "J2 = T2", [(650, "4"), (730, "5")])
     s.text(70, 786, "DIN-OUT stub: cut MIDI cable, half B", 11, fill="#444")
     s.text(70, 801, "plug end -> W-30 MIDI IN socket", 11, fill="#444")
-    s.text(70, 820, "pin 4 wire colour: ____________", 11, fill="#444")
-    s.text(70, 836, "pin 5 wire colour: ____________", 11, fill="#444")
+    s.text(70, 820, f"pin 4 wire colour: {DIN_WIRE[4]}", 11, fill="#444")
+    s.text(70, 836, f"pin 5 wire colour: {DIN_WIRE[5]}", 11, fill="#444")
     s.line(134, 650, 222, 650)
     res_h(s, 250, 650, "R4", "220 Ω")
     s.line(278, 650, 360, 650)
@@ -393,7 +396,7 @@ def schematic():
 # 4. BREADBOARD
 # ----------------------------------------------------------------------------------------------
 DX, X0 = 30, 230
-ROWY = {"T+": 160, "T-": 184, "j": 232, "i": 257, "h": 282, "g": 307, "f": 332,
+ROWY = {"T-": 160, "T+": 184, "j": 232, "i": 257, "h": 282, "g": 307, "f": 332,
         "e": 408, "d": 433, "c": 458, "b": 483, "a": 508, "B-": 560, "B+": 584}
 NCOLS = 30
 
@@ -434,13 +437,15 @@ def breadboard(loopback=False):
     bx0, bx1 = X0 - 45, hx(NCOLS) + 45
     s.rect(bx0, 128, bx1 - bx0, 484, fill="#f3f0e6", stroke="#b8b09a", sw=2, rx=10)
     # rails
-    s.line(bx0 + 14, ROWY["T+"] - 12, bx1 - 14, ROWY["T+"] - 12, "#d62728", 2)
-    s.line(bx0 + 14, ROWY["T-"] + 12, bx1 - 14, ROWY["T-"] + 12, "#1f77b4", 2)
+    s.line(bx0 + 14, ROWY["T-"] - 12, bx1 - 14, ROWY["T-"] - 12, "#1f77b4", 2)
+    s.line(bx0 + 14, ROWY["T+"] + 12, bx1 - 14, ROWY["T+"] + 12, "#d62728", 2)
     s.text(bx0 + 6, ROWY["T+"] + 4, "+", 16, "middle", fill="#d62728", weight="bold")
     s.text(bx0 + 6, ROWY["T-"] + 5, "−", 16, "middle", fill="#1f77b4", weight="bold")
-    s.line(bx0 + 14, ROWY["B+"] - 12, bx1 - 14, ROWY["B+"] - 12, "#d62728", 1, dash="3 4")
-    s.line(bx0 + 14, ROWY["B-"] + 12, bx1 - 14, ROWY["B-"] + 12, "#1f77b4", 1, dash="3 4")
-    s.text(bx1 - 20, 598, "bottom rails: not used", 10, "end", fill="#999")
+    s.line(bx0 + 14, ROWY["B-"] - 12, bx1 - 14, ROWY["B-"] - 12, "#1f77b4", 1, dash="3 4")
+    s.line(bx0 + 14, ROWY["B+"] + 12, bx1 - 14, ROWY["B+"] + 12, "#d62728", 1, dash="3 4")
+    s.text(bx0 + 6, ROWY["B-"] + 5, "−", 16, "middle", fill="#1f77b4", weight="bold")
+    s.text(bx0 + 6, ROWY["B+"] + 4, "+", 16, "middle", fill="#d62728", weight="bold")
+    s.text(bx1 - 20, 574, "bottom rails: not used", 10, "end", fill="#999")
     # holes
     for c in range(1, NCOLS + 1):
         for r in "abcdefghij":
@@ -514,19 +519,14 @@ def breadboard(loopback=False):
     s.text(hx(17) + 12, ya + 4, "← STRIPE end (K) = column 15", 10, fill="#b00020", weight="bold")
     s.text(xa_ - 8, ya + 4, "A", 10, "end", fill="#333", weight="bold")
 
-    # ---------- screw terminals ----------
-    def term(hole1, hole2, name, side):
+    # ---------- cable-wire holes (the screw terminal is optional: dashed outline) ----------
+    def wire_holes(hole1, hole2):
         (x1, y1), (x2, y2) = hole_xy(hole1), hole_xy(hole2)
-        s.rect(x1 - 15, y1 - 29, (x2 - x1) + 30, 58, fill="#2f6fb5", stroke="#17406b", sw=2, rx=4)
-        for xx, lab in ((x1, "1"), (x2, "2")):
-            s.circle(xx, y1 - 8, 8, "#d9d9d9", "#555", 1.5)
-            s.line(xx - 5, y1 - 11, xx + 5, y1 - 5, "#555", 1.5)
-            s.text(xx, y1 + 18, lab, 11, "middle", fill="#fff", weight="bold")
-        s.circle(x1, y1, 3.5, "#fff", "#17406b", 1.5)
-        s.circle(x2, y2, 3.5, "#fff", "#17406b", 1.5)
-        s.text((x1 + x2) / 2, y1 - 35, name, 11, "middle", weight="bold")
-    term(PLACEMENT["T1.1"], PLACEMENT["T1.2"], "T1", "left")
-    term(PLACEMENT["T2.1"], PLACEMENT["T2.2"], "T2", "right")
+        s.rect(x1 - 12, y1 - 12, (x2 - x1) + 24, 24, fill="none", stroke="#2f6fb5", sw=1.2, rx=4, dash="3 3")
+        s.circle(x1, y1, 4, COL[DIN_WIRE[4]], "#555", 1.2)
+        s.circle(x2, y2, 4, COL[DIN_WIRE[5]], "#555", 1.2)
+    wire_holes(PLACEMENT["T1.1"], PLACEMENT["T1.2"])
+    wire_holes(PLACEMENT["T2.1"], PLACEMENT["T2.2"])
 
     # ---------- jumper wires ----------
     def wire_path(a, b, c, bow=0):
@@ -596,15 +596,25 @@ def breadboard(loopback=False):
 
     if not loopback:
         (t1x, t1y) = hole_xy(PLACEMENT["T1.1"])
-        for k, (dy, lab) in enumerate(((-6, "pin 4 wire"), (6, "pin 5 wire"))):
-            s.path(f"M {t1x - 15} {t1y + dy} L 100 {t1y + dy}", "#777", 3)
-            s.text(24, t1y + 76 + 15 * k, f"{lab} colour: _______", 10, fill="#222")
+        t1b = hole_xy(PLACEMENT["T1.2"])[0]
+        for pin, d in ((4, f"M 100 {t1y - 6} L 120 {t1y} L {t1x} {t1y}"),
+                       (5, f"M 100 {t1y + 6} L 120 {t1y + 12} L {t1b} {t1y + 12} L {t1b} {t1y}")):
+            s.path(d, "#555", 6)
+            s.path(d, COL[DIN_WIRE[pin]], 4)
+        for k, pin in enumerate((4, 5)):
+            s.text(24, t1y + 76 + 15 * k, f"pin {pin} wire: {DIN_WIRE[pin]}", 10, fill="#222")
+        s.lines(24, t1y + 106, ["wire ends go straight into", "holes 3c (white), 4c (green)", "optional: T1 screw terminal", "on the same two holes"], 10, 13, "#2f6fb5")
         plug(60, t1y, "DIN plug A")
         s.text(24, t1y + 58, "-> W-30 MIDI OUT socket", 10, fill="#444")
         (t2x, t2y) = hole_xy(PLACEMENT["T2.2"])
-        for k, (dy, lab) in enumerate(((-6, "pin 4 wire"), (6, "pin 5 wire"))):
-            s.path(f"M {t2x + 15} {t2y + dy} L {bx1 + 70} {t2y + dy}", "#777", 3)
-            s.text(bx1 + 40, t2y + 76 + 15 * k, f"{lab} colour: _______", 10, fill="#222")
+        t2a = hole_xy(PLACEMENT["T2.1"])[0]
+        for pin, d in ((5, f"M {bx1 + 70} {t2y - 6} L {bx1 + 50} {t2y} L {t2x} {t2y}"),
+                       (4, f"M {bx1 + 70} {t2y + 6} L {bx1 + 50} {t2y + 12} L {t2a} {t2y + 12} L {t2a} {t2y}")):
+            s.path(d, "#555", 6)
+            s.path(d, COL[DIN_WIRE[pin]], 4)
+        for k, pin in enumerate((4, 5)):
+            s.text(bx1 + 40, t2y + 76 + 15 * k, f"pin {pin} wire: {DIN_WIRE[pin]}", 10, fill="#222")
+        s.lines(bx1 + 40, t2y + 106, ["wire ends go straight into", "holes 22h (white), 23h (green)", "optional: T2 screw terminal", "on the same two holes"], 10, 13, "#2f6fb5")
         plug(bx1 + 95, t2y, "DIN plug B")
         s.text(bx1 + 40, t2y + 58, "-> W-30 MIDI IN socket", 10, fill="#444")
 
@@ -615,7 +625,7 @@ def breadboard(loopback=False):
         s.text(40, ly + 24, "Loopback test - what it proves and how to run it", 14, weight="bold")
         s.lines(40, ly + 50, [
             "Purpose: prove the whole chain (USB driver, COM port, 31 250 baud, 6N138, resistors, wiring) before the W-30 is involved.",
-            "1. Build the normal layout first. Do NOT clamp any cable wires in T1 / T2 for this test.",
+            "1. Build the normal layout first. Do NOT plug any cable wires into holes 3c, 4c, 22h, 23h for this test.",
             "2. Add LB1: column 22 row f (T2 pole 1 net)  to  column 9 row a (T1 pole 1 net).   Add LB2: column 23 row j (T2 pole 2 net)  to  column 12 row e (T1 pole 2 net).",
             "3. Open PuTTY on the COM port at 31250, 8 data bits, no parity, 1 stop bit, no flow control, local echo OFF. Plug in USB.",
             "4. Type some characters. Each character you type travels  TXD -> R5 -> loop -> 6N138 -> RXD  and appears on the screen ONLY if the circuit works.",
@@ -634,18 +644,36 @@ def breadboard(loopback=False):
         "2. 6N138: notch or dot = pin 1 side. With the notch on the left, pins 1-4 run left to right along the lower row (e), pins 8-5 along the upper row (f), pin 8 above pin 1.",
         "3. Resistor bands (4-band carbon film): 220 \u03a9 = red red brown gold; 270 \u03a9 = red violet brown gold. Check each one with the multimeter before it goes in.",
         "4. Module leads (Waveshare wiki): VCC red, GND black, TXD green, RXD blue. Measure red to black = 5 V before connecting anything else (module switch must be on 5 V).",
-        "5. Screw terminals: pole 1 = the DIN pin 4 wire, pole 2 = the DIN pin 5 wire. If nothing arrives from the W-30, swap the two wires in T1; if it does not react, swap them in T2.",
+        "5. Cable wires go straight into the holes: white (DIN pin 4) into 3c and 22h, green (pin 5) into 4c and 23h (optional screw terminals T1/T2 on the same holes). If nothing arrives from the W-30, swap the two wires in T1; if it does not react, swap them in T2.",
         "6. Rails: only the TOP rails are used (+ = red line, \u2212 = blue line). If your board has split rails, use the half that W1, W2 and W5-W8 can all reach.",
-        "7. Not connected: 6N138 pins 1, 4 and 7; DIN pin 2 (shield); the cable shield. There is no ground connection to the W-30.",
+        "7. Not connected: 6N138 pins 1, 4 and 7; DIN pins 1 (red), 2 (yellow), 3 (blue); the cable shield. There is no ground connection to the W-30.",
         "Hole-by-hole table: README.md section 5.   Regenerate the drawings and re-check the layout with:  python -I docs/make_diagrams.py",
     ], size=12, gap=26)
     s.save("breadboard.svg")
 
 
+def din_pins():
+    """DIN-5 (180 degree) plug seen from the pin end: pins on an arc in the order 1-4-2-5-3 [I] general knowledge."""
+    import math
+    W, H = 260, 240
+    s = Svg(W, H, "MIDI DIN-5 plug - pin positions seen from the front")
+    cx, cy, rs, rp = 130, 120, 105, 68
+    s.circle(cx, cy, rs, fill="#f2f2f2", stroke="#222", sw=3)
+    s.circle(cx, cy, rs - 14, fill="#fff", stroke="#999", sw=1)
+    s.rect(cx - 12, cy + rs - 20, 24, 30, fill="#fff", stroke="#222", sw=2)          # keyway notch at the bottom
+    s.line(cx - 11, cy + rs - 20, cx + 11, cy + rs - 20, stroke="#fff", w=4, cap="butt")
+    for n, ang in {1: 180, 4: 135, 2: 90, 5: 45, 3: 0}.items():
+        x, y = cx + rp * math.cos(math.radians(ang)), cy - rp * math.sin(math.radians(ang))
+        c = DIN_WIRE[n]
+        s.circle(round(x, 1), round(y, 1), 15, fill=COL[c], stroke="#222", sw=2)
+        s.text(round(x, 1), round(y + 5, 1), str(n), 15, "middle", fill="#222" if c in ("white", "yellow") else "#fff", weight="bold")
+    s.save("din_pins.svg")
+
+
 def hole_table():
     rows = ["| Part / wire | Hole(s) | Joined to |", "|---|---|---|"]
     names = {"IC1": "6N138 (DIP-8)", "C1": "C1 100 nF", "R1": "R1 220 Ω", "R2": "R2 270 Ω",
-             "R4": "R4 220 Ω", "R5": "R5 220 Ω", "D1": "D1 diode", "T1": "T1 screw terminal", "T2": "T2 screw terminal"}
+             "R4": "R4 220 Ω", "R5": "R5 220 Ω", "D1": "D1 diode", "T1": "T1 cable wires (optional screw terminal)", "T2": "T2 cable wires (optional screw terminal)"}
     order = ["IC1", "C1", "R1", "R2", "R4", "R5", "D1", "T1", "T2"]
     for ref in order:
         items = [(t, h) for t, h in PLACEMENT.items() if t.split(".")[0] == ref]
@@ -668,5 +696,6 @@ if __name__ == "__main__":
     schematic()
     breadboard()
     breadboard(loopback=True)
+    din_pins()
     if "--table" in sys.argv:
         print(hole_table())
