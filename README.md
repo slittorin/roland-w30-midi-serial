@@ -10,21 +10,37 @@ measured, or stated by the owner), `[I]` INFERRED (strong reasoning), `[H]` HYPO
 Anything marked *general knowledge* comes from memory of standard practice and has not been checked
 against a datasheet in this project.
 
+## Status (bench results of 2026-11-03, owner) `[C]`
+
+| Check | Result |
+|---|---|
+| Module in 5 V mode, driver, COM port | works; module on COM3, RXD idles at 5.2 V |
+| Test 1, loopback (PuTTY, echo off) | passes; echo stops when LB2 is removed |
+| PC → module → PC chain in Python | `90 3c 40` sent, `90 3c 40` received |
+| Receive path with a real MIDI source (Focusrite OUT → plug A) | bytes appear in `docs/rx.py` |
+| W-30 → PC (plug A in MIDI OUT) | W-30 keys appear in PuTTY and `docs/rx.py` when the W-30 is **booted normally** (OS 1.07 from SCSI) |
+| PC → W-30 (plug B in MIDI IN) | note from `docs/tx.py` plays on the W-30 once the plug-B wires are in the order of section 4.2 |
+| Booting with USER held starts the ROM monitor | confirmed by the owner |
+| Monitor `M` command over the link | answers with `ESC[21m  i8096 MT MONITER  Ver 4.0   [ ON LINE ]ESC[22m`, then `0A 0D` and `/` (PuTTY log, owner, 2026-11-03) |
+
+So the adapter works in both directions with the W-30. The first W-30 receive attempts, which showed nothing, were most
+likely made while the W-30 was not booted normally (not proven).
+
 ---
 
 ## 1. Purpose
 
 | Question | Answer |
 |---|---|
-| What is it for? | Talk to the W-30's built-in ROM monitor from a PC: read memory (`R`), print the monitor banner (`M`), and — later, with care — write memory (`W`), fill (`I`), run code (`G`). |
+| What is it for? | Talk to the W-30's built-in ROM monitor from a PC. This README only covers the link itself and the `M` (banner) command; the other monitor commands are documented in a separate project. |
 | What does this adapter do? | It converts between a normal 5 V UART signal (from a USB-UART module) and the MIDI **5 mA current loop** the W-30 sockets use. |
 | What does it give the project? | Evidence about the real unit: banner and memory contents read live, which can upgrade emulator results (`INFERRED`) to `CONFIRMED`. It does **not** replace an EPROM programmer: ROM cannot be changed this way (Track A hardware tests stay out of reach). |
 | What is it *not*? | Not a MIDI interface for music (it would need running status/timing care), and not a disk loader. |
 
-How the monitor is entered `[I]` (third-party description by N. Johnson, plus code-trace of the ROM
-at 0x21BA in the repository records; **not yet seen on the owner's unit**): hold the **USER** button
-while switching the W-30 on. The monitor then listens on the serial port that is wired to the MIDI sockets.
-Serial parameters set by the ROM: baud register `r:0E = 0x8005` (31,250 baud at 12 MHz, crystal
+How the monitor is entered `[C]` (owner: booting with the **USER** button held starts the ROM monitor; this also agrees with the
+third-party description by N. Johnson and the code-trace of the ROM at 0x21BA in the repository records): hold the **USER** button
+while switching the W-30 on. The monitor then listens on the serial port that is wired to the MIDI sockets `[I]`.
+Serial parameters set by the ROM (not yet seen on the wire): baud register `r:0E = 0x8005` (31,250 baud at 12 MHz, crystal
 12 vs 24 MHz is OQ-014), `SP_CON = 0x09` (10-bit frames), `IOC1 = 0x20` `[I]`.
 
 ---
@@ -76,22 +92,22 @@ The sender's pin 4 is a 5 V source behind 220 Ω, pin 5 is the switch. Logic 0 =
 no current. The receiver is an LED in an optocoupler, so the two devices share no ground.
 This matches an asynchronous UART exactly: idle is "1", a start bit is "0".
 
-*Receive side (W-30 → PC)* `[I]`, general knowledge of the MIDI 1.0 electrical circuit:
+*Receive side (W-30 → PC)* — works on the bench `[C]`; the explanation is general knowledge of the MIDI 1.0 electrical circuit:
 the W-30's OUT socket pushes current through R1 (220 Ω) and the 6N138's LED. When the LED is on, the
 6N138 output (pin 6) is pulled low; when it is off, R2 (270 Ω) pulls pin 6 high. Output idles high, a
 start bit pulls it low — no inversion needed before the module's RXD. C1 (100 nF) decouples pin 8/5.
 D1 lies **antiparallel** across the LED and only protects it if the cable is plugged in the wrong way round.
 
-*Send side (PC → W-30)* `[I]`: R4 (220 Ω) feeds +5 V to DIN pin 4; R5 (220 Ω) connects DIN pin 5 to the
+*Send side (PC → W-30)* — works on the bench `[C]` (a note played on the W-30); the explanation: R4 (220 Ω) feeds +5 V to DIN pin 4; R5 (220 Ω) connects DIN pin 5 to the
 module's TXD. TXD idle = 5 V → no current → "1". TXD low → current flows through the W-30's own MIDI IN
 opto → start bit.
 
 Numbers `[I]`: loop current ≈ (5 V − 1.2 V LED − 0.4 V TXD low) / 660 Ω ≈ **5 mA** (660 Ω = R1 + R4 + R5 in the loopback test; with the W-30 connected the W-30's own resistors add to ours). There is **no ground wire to the W-30**
 and the DIN shield (pin 2) is left open, on purpose.
 
-*Variant B (optional)* `[H]`: if TXD turns out too weak to sink 5 mA (symptom: the W-30 never reacts but loopback
-works only at short wires), put a 74HCT125N buffer between TXD and R5 (pin 1 /OE and 7 → GND, 14 → +5 V,
-unused inputs and /OE → GND). Do not build it unless Test 2 fails and Test 1 passed.
+*Variant B (optional, not needed so far)*: the module's TXD drove the W-30's MIDI IN directly (a note played), so the buffer was
+not necessary on this unit `[C]`. If a future symptom suggests TXD is too weak to sink 5 mA, a 74HCT125N buffer between TXD and R5
+would be the remedy `[H]` (pin 1 /OE and 7 → GND, 14 → +5 V, unused inputs and /OE → GND).
 
 ---
 
@@ -141,7 +157,7 @@ showed that **plug B's pin 4 and pin 5 wires are the other way round** from plug
 
 | DIN pin (on the plug) | Function in this project | Wire colour — plug A (receive, T1) | Wire colour — plug B (send, T2) |
 |---|---|---|---|
-| 4 | current source side | **white** `[C]` bench: MIDI from a Focusrite received | **green** `[C]` bench: the W-30 played a note |
+| 4 | current source side | **white** `[C]` bench: MIDI from a Focusrite and from the W-30 received | **green** `[C]` bench: the W-30 played a note |
 | 5 | current sink side | **green** `[C]` | **white** `[C]` |
 | 2 (centre of the arc) | shield pin, **not connected** | yellow (owner) | not recorded |
 | 1 | not used, **not connected** | red (owner) | not recorded |
@@ -156,11 +172,11 @@ At T1 (plug A): **pole 1 = white wire (pin 4)**, **pole 2 = green wire (pin 5)**
 leave open: red, yellow, blue and any braided shield. Note `[H]`: yellow is the pin-2 wire; whether your cable also has a
 separate braid, and whether it is joined to pin 2, is not recorded.
 
-How to tell the pins apart (general knowledge, unverified for your plug): on a 180° DIN plug the five pins sit on an arc in
+How to tell the pins apart (confirmed by the owner `[C]`): on a 180° DIN plug the five pins sit on an arc in
 the order **1 – 4 – 2 – 5 – 3**; pin 2 is the middle one, pins 4 and 5 are its two neighbours. Tiny numbers are often moulded
 into the plug body — look with a magnifier, but they are not guaranteed.
 
-Simple diagram, looking at the **front of the plug** (the pin end, pins towards you); pin positions `[I]` general knowledge, unverified; pin colours = wire colours of your cable `[C]`:
+Simple diagram, looking at the **front of the plug** (the pin end, pins towards you); pin positions `[C]` (confirmed by the owner); pin colours = wire colours of your cable `[C]`:
 
 ![DIN pins](docs/din_pins.svg)
 
@@ -171,7 +187,7 @@ The swap rule below is how plug B was resolved on the bench; keep it as the fall
 1. Connect pole 1 = white, pole 2 = green at T1, and pole 1 = green, pole 2 = white at T2 (the working state, section 5).
 2. If **nothing arrives** from the W-30 (no reply to `M`), swap the two wires in **T1** (plug A).
 3. If the W-30 **does not react** to commands, swap the two wires in **T2** (plug B).
-4. A wrong polarity is expected to be harmless `[H]`: on the receive side D1 protects the LED; on the send side nothing in this circuit can be damaged by reversed current direction, and the W-30's input is built for this circuit (general knowledge, unverified).
+4. A wrong polarity did no harm during the bench tests (the wires were swapped at T1 and at T2 several times) `[C]`. The explanation is general knowledge: on the receive side D1 protects the LED; on the send side nothing in this circuit is damaged by reversed current direction.
 5. If a swap was needed, write the final colour pairs into the table above. This is the information that is worth keeping.
 
 
@@ -196,7 +212,7 @@ The swap rule below is how plug B was resolved on the bench; keep it as the fall
 * D1 sits **in the breadboard, row c, from column 12 (anode, plain end) to column 15 (cathode, striped end)**.
 * **Striped end → column 15**, the column of R1's right end and 6N138 pin 2 (LED anode).
 * **Plain end → column 12**, the column with the W10/W11 jumpers and the 6N138 pin-3 side (LED cathode).
-* Stripe colour (general knowledge, unverified for your batch): a **1N4001** is black plastic with a **silver/white** stripe; a **1N4148** is orange/clear glass with a **black** stripe. For both, the stripe marks the **cathode**.
+* Stripe colour `[C]` (owner): **grey** on the diode in use, and the stripe marks the cathode (confirmed by the owner). A grey stripe fits a 1N4001, which typically has a silver/grey stripe on black plastic `[I]` general knowledge; the part type of the diode in use is not recorded.
 * Electrically: D1 points "backwards" against the LED's normal current, so in normal operation it does nothing (≈ 0 V across it, never forward-biased).
 * **Why orientation matters:** if D1 is fitted the wrong way round it is forward-biased by the loop, clamps the LED at about 0.6 V and the 6N138 never switches on → *no reply from the W-30 although everything else is correct*. Fix: turn it around.
 * Check before inserting (multimeter, diode mode, general knowledge): red probe on the plain end, black probe on the stripe end → reads about 0.5–0.7 V; swapped → "OL". The probe touching the stripe end when it reads a voltage is the **cathode** side.
@@ -246,10 +262,10 @@ the same way (its body covers about one row above and below, and the layout keep
 The generated check proves that **this layout and the schematic are the same circuit** (hole conflicts, shorts, rails, unused pins).
 It cannot prove that your board's rows and rails behave like the drawing — hence the multimeter checks below.
 
-### 6N138 orientation `[I]` general knowledge
+### 6N138 orientation
 
 Notch or dot = pin 1 side. With the notch on the left: pins 1–4 run left to right along the lower row (e), pins 8–5 along the upper row (f), pin 8 above pin 1.
-Pins used: 2 (LED anode), 3 (LED cathode), 5 (GND), 6 (output), 8 (+5 V). Pins 1, 4 and 7 are left open `[H]` (common MIDI receiver circuit; check the datasheet of the part you bought).
+Pins used: 2 (LED anode), 3 (LED cathode), 5 (GND), 6 (output), 8 (+5 V). Pins 1, 4 and 7 are left open. This layout works on the bench (loopback and W-30 tests) `[C]`, and the pinout is confirmed by the owner `[C]`.
 
 ---
 
@@ -271,15 +287,15 @@ Pins used: 2 (LED anode), 3 (LED cathode), 5 (GND), 6 (output), 8 (+5 V). Pins 1
 
 | Purpose | Software | Note |
 |---|---|---|
-| USB-serial driver | FTDI VCP driver 2.12.36.20 (supports Windows 10/11) | Windows Update may install it automatically — *not confirmed*. After plugging in: Device Manager → **Ports (COM & LPT)** → "USB Serial Port (COMx)". If it shows under *Other devices*, install the driver from FTDI. |
-| Terminal | **PuTTY**, connection type *Serial* | Speed `31250` — whether PuTTY accepts it was not verified; FTDI divisors give 31,250 exactly `[I]`. If refused, use the Python snippet in 7.2. |
-| Scripted use | Python 3.11+ with `pyserial` | **New dependency**: the repo's tools are stdlib-only → needs a `decision-log.md` entry before it goes into `requirements.txt`. |
+| USB-serial driver | FTDI VCP driver 2.12.36.20 (supports Windows 10/11) | The module appeared as **COM3** on the owner's PC `[C]`; whether Windows Update or a manual install provided the driver is not recorded. After plugging in: Device Manager → **Ports (COM & LPT)** → "USB Serial Port (COMx)". If it shows under *Other devices*, install the driver from FTDI. |
+| Terminal | **PuTTY**, connection type *Serial* | Speed `31250` works `[C]` (loopback and the W-30 receive test were run in PuTTY). |
+| Scripted use | Python 3.11+ with `pyserial` (used for `docs/rx.py` and `docs/tx.py`, see 7.3) | **New dependency**: the repo's tools are stdlib-only → needs a `decision-log.md` entry before it goes into `requirements.txt`. |
 
 ### 7.1 PuTTY settings
 
 * Session → Connection type **Serial**; Serial line `COMx` (from Device Manager); Speed **31250**.
 * Connection → Serial: Data bits **8**, Stop bits **1**, Parity **None**, Flow control **None**.
-* Terminal: *Local echo* **Force on** and *Local line editing* **Force off** for the W-30 session (the monitor does not echo `[I]`); for the loopback test: Local echo **Force off** (see below).
+* Terminal: *Local line editing* **Force off**. *Local echo* **Force on** only for the ROM-monitor session (the monitor does not echo `[I]`). **Warning:** with local echo on, PuTTY prints every key you type itself — that is *not* a sign that the link works (this caused a false "it echoes" during the first W-30 session). For the loopback test and for watching what the W-30 sends, keep Local echo **Force off**.
 * Session → Logging: **All session output**, file name e.g. `…\local\l2\session_&Y&M&D-&T.log` (`local/` is private and git-ignored; RAM dumps may contain user data).
 * Save the PuTTY session as `W30-MIDI`.
 
@@ -293,6 +309,15 @@ with serial.Serial("COM5", 31250, bytesize=8, parity="N", stopbits=1, timeout=1.
     time.sleep(0.3)
     print(port.read(200))
 ```
+
+### 7.3 Test scripts in `docs/`
+
+| Script | What | Use |
+|---|---|---|
+| `docs/rx.py` | prints incoming bytes as hex for 60 s | `python -I docs/rx.py COM3` (PuTTY closed; the port can only be open in one program) |
+| `docs/tx.py` | sends one MIDI note-on, then note-off | `python -I docs/tx.py COM3 [channel 1-16 or all] [note]` |
+
+Both need `pyserial`. They only send/receive ordinary MIDI bytes; they do not touch the ROM monitor.
 
 ---
 
@@ -312,41 +337,35 @@ Proves driver, COM port, baud rate, 6N138, resistors and wiring in one go, **wit
 
 If nothing appears: re-check baud rate and that local echo is off; swap W3/W4 at the module end; check the diode orientation (4.4) and R2.
 
-### Test 2 — session with the W-30
+### Test 2a — MIDI check with the W-30 (done 2026-11-03) `[C]`
+
+Proves cable, plugs and both directions of the adapter against the real W-30, **without** the ROM monitor.
+
+1. W-30 off. Plug A → MIDI OUT, plug B → MIDI IN. Wires as in section 4.2 (plug A: white 3c, green 4c; plug B: green 22h, white 23h). USB plugged in, PuTTY closed.
+2. Switch the W-30 on and **boot it normally** (OS from the disk, not USER at power-on).
+3. Receive: `python -I docs/rx.py COM3`, play keys on the W-30 → hex bytes appear (PuTTY with echo off shows them as characters too).
+4. Send: `python -I docs/tx.py COM3 all` → the W-30 plays a note (the script prints the channel it is sending on).
+5. If one direction is silent: swap the two wires at T1 (receive) or T2 (send). A 0.01–0.04 V dip of module RXD against 5.2 V idle is too small to prove data on a multimeter; use `rx.py`.
+
+Extra checks that were done: a Focusrite MIDI OUT into plug A (receive proof independent of the W-30), and a W-30 + Focusrite + DAW test (the W-30's MIDI works in both directions).
+
+### Test 2b — ROM-monitor session with the W-30 (`M` done 2026-11-03) `[C]`
 
 **Before the first connection**
-* Back up the W-30's user data (samples, sequences) to a separate medium. The first session is read-only, but the rule applies from now on `[C, CLAUDE.md §11]`.
+* Back up the W-30's user data (samples, sequences) to a separate medium before the first monitor session `[C, CLAUDE.md §11]`.
 * ESD care; do not connect or disconnect plugs with power on.
 * Cable colour table (4.2) matches the bench state: plug A white → 3c, green → 4c; plug B green → 22h, white → 23h; plugs A and B labelled.
 
 **Steps**
-1. W-30 off. Plug A → MIDI OUT socket, plug B → MIDI IN socket. PC side as in Test 1 (USB plugged in), PuTTY open with **Local echo ON**.
-2. Hold **USER** and switch the W-30 on `[I]`. Note what the LCD shows and for how long USER had to be held — this is new evidence (the repository has no record yet).
-3. Type `M` (no Enter). Expected on hardware: the banner `ESC[21m  i8096 MT MONITER  Ver 4.0   [ ON LINE ]ESC[22m`, line feed + carriage return and a `/` prompt `[I]` (emulated, not yet seen on the unit).
-4. Type `R20800004` → expected `E77F0000/` `[I]` (emulated: the `ljmp 0x2102` at the reset vector). Type `R22500008` → expected `1B5B32316D202069/`.
-5. If nothing comes back, use the swap rule (4.2) at T1. If the banner appears but the W-30 ignores later commands, swap at T2.
+1. W-30 off. Plug A → MIDI OUT socket, plug B → MIDI IN socket. PC side as in Test 1 (USB plugged in), PuTTY open. First try with **Local echo OFF** and watch whether the monitor says anything by itself; then switch **Local echo ON** if you want to see what you type.
+2. Hold **USER** and switch the W-30 on; this starts the ROM monitor `[C]`. Result `[C]` (owner): the **LCD stays empty** while the monitor runs, and holding USER for a few seconds at power-on was enough (the exact minimum was not measured). This is new evidence (the repository had no record).
+3. Type `M` (no Enter). **Result on the unit `[C]` (owner):** the monitor sends `ESC[21m  i8096 MT MONITER  Ver 4.0   [ ON LINE ]ESC[22m`; the terminal shows the text `i8096 MT MONITER  Ver 4.0   [ ON LINE ]`. The escape codes `ESC[21m … ESC[22m` around the text are confirmed, as the emulator predicted. The exact reply, from the end of the PuTTY log read as hex `[C]`: `1B 5B 32 31 6D 20 20 69 38 30 39 36 20 4D 54 20 4D 4F 4E 49 54 45 52 20 20 56 65 72 20 34 2E 30 20 20 20 5B 20 4F 4E 20 4C 49 4E 45 20 5D 1B 5B 32 32 6D 0A 0D 2F`, i.e. `ESC[21m`, two spaces, the banner text, `ESC[22m`, **line feed (0A) then carriage return (0D)**, and the `/` prompt — exactly what the emulator predicted.
+4. If nothing comes back, the link itself is already proven by Test 2a, so suspect the monitor entry (USER at power-on) or the baud rate (OQ-014) before touching the wires. It worked at 31,250 baud 8N1 on the owner's unit `[C]`, so no other baud rate was needed.
 
-**Command syntax** `[I]` (repository emulator + third-party description): upper-case hex only, no spaces, no echo, 4-digit address and 4-digit count: `R42000004` = read 4 bytes at 0x4200. Other commands: `I addr count val` (fill), `W addr count bytes…` (write), `G addr arg` (go), `M` (banner), bank selectors `SL0…SL7`, `SHB`/`SH0`/`SH1` (writes to C600 bank fields). Framing bytes (`F0`, `F7`, CR, LF, NUL, DEL, note bytes) are ignored by the emulated monitor, so an accidental Enter does no harm `[I]` (`tests/test_w30emu.py::test_rom_monitor_ignores_midi_framing_and_line_ends`).
+**Only the `M` command is covered here.** `M` asks the monitor for its banner and is not expected to change anything on the W-30 `[I]`. The other monitor
+commands (read, write, fill, go) are documented in a separate project and are deliberately not described in this README.
 
-**Safe first commands (read only)**
-
-| Command | What | Expected `[I]` |
-|---|---|---|
-| `M` | banner | see above |
-| `R20000012` | vector table 0x2000–0x2011 (18 bytes) | repo: nine vectors 0x2000–0x2010 |
-| `R20800004` | reset code | `E77F0000/` |
-| `R22500008` | banner text | `1B5B32316D202069/` |
-| `R42000004` | RAM at 0x4200 (content depends on state) | anything |
-
-**Do not read, do not write, until someone has looked at the code first**
-* `R` at 0x0000–0x00FF (SBUF / SP_STAT — reading can consume received bytes and confuse the link).
-* FDC and SCSI data registers (0xC000 area, 0xE000–0xE01F): reads can have side effects.
-* 0xE001 wave-RAM window and the 0xF800 block (auto-increment/side effects `[I]`).
-* **`W`, `I`, `G` at all** in the first session: they change the machine state (RAM, bank windows, execution). Use only with a written plan, user data backed up and the repository's L2 notes (OQ-032) updated.
-
-**Optional ROM readback** `[H]`: `R01003F00` reads 0x0100–0x3FFF (16,128 bytes; ≈ 32 k hex characters ≈ 10 s at 3,125 bytes/s). Compare the decoded bytes with `context/rom/images/w30_103_merged.bin` (file offset = CPU address) using a script — never by reading the binary into the chat. A match would be strong evidence the link is faultless.
-
-**Save what you get**: PuTTY log → `local/l2/`. Evidence worth quoting (banner text, expected-vs-actual for the table above) goes into `docs/evidence/` as text with date, certainty and method `owner`/`log`.
+**Save what you get**: PuTTY log → `local/l2/`. Evidence worth quoting (the banner text, and what the LCD showed) goes into `docs/evidence/` as text with date, certainty and method `owner`/`log`.
 
 ---
 
@@ -358,8 +377,9 @@ If nothing appears: re-check baud rate and that local echo is off; swap W3/W4 at
 | Module red–black reads 3.3 V | switch on 3.3 V | set 5 V |
 | Loopback: nothing appears | baud/echo wrong, TXD/RXD swapped, D1 reversed, R2 missing, 6N138 turned around | check in that order; measure IC1 pins 8/5 = 5 V |
 | Loopback: every character appears twice | PuTTY local echo on | turn local echo off for loopback |
-| Loopback ok, W-30 silent | cable wires on T1 swapped, USER not held, wrong sockets | swap at T1, retry the power-on, check plug A/B |
-| W-30 answers but ignores commands | T2 wires swapped, TXD too weak | swap at T2; Variant B buffer |
+| Loopback ok, W-30 silent | W-30 not booted normally (the first tests showed nothing until it was), cable wires on T1 swapped, wrong sockets | boot the W-30 normally for Test 2a, swap at T1, check plug A in OUT / B in IN |
+| W-30 sends but ignores what the PC sends | T2 wires swapped (this happened on plug B), wrong MIDI channel for the note test | swap at T2; use `tx.py COM3 all` |
+| Characters appear while typing in PuTTY with the W-30 connected | PuTTY local echo is on | turn Local echo off; that echo does not prove the link |
 | Garbage characters | baud mismatch (e.g. 24 MHz crystal case, OQ-014), noise | test 31250 first, record what the banner looks like at other speeds |
 | Answers appear but with wrong values | typing a lower-case hex digit or a space | upper-case, no spaces |
 
@@ -376,6 +396,7 @@ If nothing appears: re-check baud rate and that local echo is off; swap W3/W4 at
 | `docs/breadboard.svg` | breadboard layout |
 | `docs/breadboard_loopback.svg` | loopback test variant |
 | `docs/din_pins.svg` | DIN-5 plug pin positions (section 4.2) |
+| `docs/rx.py`, `docs/tx.py` | receive / send test scripts (section 7.3) |
 
 Regenerate and re-check: `python -I docs/make_diagrams.py` (add `--table` to print the hole table). Edit the data at the top of the script, never the SVG files.
 
@@ -385,9 +406,11 @@ Regenerate and re-check: `python -I docs/make_diagrams.py` (add `--table` to pri
 
 * Colours of the DIN cable wires (4.2): plug A and plug B differ for pins 4/5 `[C]` (bench); pins 1–3 of plug B are not recorded, and no continuity check has been done yet.
 * Which of the two neighbours of the centre pin is DIN pin 4 on each cut plug: resolved on the bench by the swap rule, not yet by continuity (see 4.2).
-* USER-button entry of the monitor and the LCD behaviour on the real unit (record in the repository; extends OQ-032).
-* New open question to register in `docs/open-questions.md` (next free OQ id): *L2 link hardware — is the 31,250 baud MIDI path to the ROM monitor working on the owner's unit?* Resolved by Test 2.
-* 6N138 pin 7 left open, module-switch position for 5 V, FTDI driver via Windows Update, PuTTY at 31250, TXD drive strength: all unverified until built.
+* The LCD is empty in monitor mode and a few seconds of USER at power-on were enough `[C]` (owner); record this in the repository (extends OQ-032) and keep the exact minimum hold time open. That the monitor starts and answers `M` is confirmed; the whole `M` reply, including the newline bytes `0A 0D` and the `/` prompt, is confirmed from the PuTTY log.
+* New open question to register in `docs/open-questions.md` (next free OQ id): *L2 link hardware — is the 31,250 baud MIDI path to the ROM monitor working on the owner's unit?* The MIDI link is proven by Test 2a and the ROM monitor answered `M` at 31,250 baud (Test 2b), so the question can be closed once the evidence is written to `docs/evidence/`.
+* Why the first W-30 receive tests showed nothing: probably the W-30 state (not booted normally) `[H]`; not isolated.
+* Module-switch position for 5 V is inferred from RXD idling at 5.2 V `[I]`; a red–black measurement was not recorded. How the FTDI driver was installed is not recorded.
+* The evidence of the 2026-11-03 bench session still has to be written to `docs/evidence/` (the commit message should cite "owner bench test, 2026-11-03").
 
 ## 12. Sources
 
@@ -395,4 +418,4 @@ Regenerate and re-check: `python -I docs/make_diagrams.py` (add `--table` to pri
 * FTDI, VCP driver page: Windows 10/11 support, version 2.12.36.20 — verified by fetching.
 * Repository records: `CLAUDE.md`, `docs/open-questions.md` (OQ-032), `context/specifications/njohnson/Roland_W30_Information.md` (ROM monitor section), `tests/test_w30emu.py`, commit `fc27423`.
 * MIDI 1.0 electrical circuit (220 Ω / 270 Ω / 6N138 / protection diode): general knowledge, not re-checked against the specification in this project.
-* DIN pin order, diode stripe colours, 6N138 pinout: general knowledge, unverified.
+* DIN pin order, diode stripe direction, 6N138 pinout, USER-at-power-on entry of the monitor: confirmed by the owner (2026-11-03).

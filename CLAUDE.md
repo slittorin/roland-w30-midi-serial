@@ -26,7 +26,7 @@ You are the owner's **mentor and partner** on this small hardware project.
 
 ## 3. What this project is
 
-A breadboard adapter that makes the two MIDI DIN sockets of the Roland W-30 usable as a serial terminal for a Windows 11 PC (31,250 baud, 8N1): USB-UART module (FT232RNL, 5 V) → UART ⇄ MIDI current-loop circuit (6N138 optocoupler) → DIN plugs. Goal: reach the **ROM monitor** (entered by holding USER at power-on `[I]`) to read — and later carefully write — W-30 memory. Test-ladder level **L2** of the main project. Details, schematics and test procedure: `README.md`.
+A breadboard adapter that makes the two MIDI DIN sockets of the Roland W-30 usable as a serial terminal for a Windows 11 PC (31,250 baud, 8N1): USB-UART module (FT232RNL, 5 V) → UART ⇄ MIDI current-loop circuit (6N138 optocoupler) → DIN plugs. Goal: reach the **ROM monitor** (entered by holding USER at power-on `[C]`, owner) to read — and later carefully write — W-30 memory. Test-ladder level **L2** of the main project. Details, schematics and test procedure: `README.md`.
 
 ### Facts to rely on
 
@@ -34,13 +34,15 @@ A breadboard adapter that makes the two MIDI DIN sockets of the Roland W-30 usab
 |---|---|---|
 | Monitor serial setup: baud register 0x8005 (31,250 baud at 12 MHz), SP_CON 0x09, IOC1 0x20 | `[I]` | repository records, ROM code at 0x21BA (crystal 12 vs 24 MHz is OQ-014) |
 | Commands `/ R W G M I S`; upper-case hex, no spaces, no echo; address 4 digits + count 4 digits (`R42000004`) | `[I]` | third-party description + repository emulator `tools/w30emu.py`; **not yet seen on the unit** |
-| Emulated answers: `M` → `ESC[21m  i8096 MT MONITER  Ver 4.0   [ ON LINE ]ESC[22m` 0A 0D `/`; `R20800004` → `E77F0000/`; `R22500008` → `1B5B32316D202069/` | `[I]` (emulator only) | `tests/test_w30emu.py` |
+| Real unit, `M` command (2026-11-03): `ESC[21m  i8096 MT MONITER  Ver 4.0   [ ON LINE ]ESC[22m` at 31,250 baud 8N1 | `[C]` owner, from the PuTTY log as hex: escape codes, `0A 0D`, then the `/` prompt | owner log |
+| Emulated answers: `M` → `ESC[21m  i8096 MT MONITER  Ver 4.0   [ ON LINE ]ESC[22m` 0A 0D `/`; `R20800004` → `E77F0000/`; `R22500008` → `1B5B32316D202069/` | `[I]` (emulator only; the whole `M` reply, including `0A 0D` and `/`, matches the unit; the `R` rows are not checked here) | `tests/test_w30emu.py` |
 | Framing bytes (F0, F7, CR, LF, NUL, DEL, note bytes) are ignored by the emulated monitor | `[I]` | commit `fc27423` |
 | Unit: ROM 1.03 [01/21], Gotek, ZuluSCSI Pico | `[C]` | owner, root `CLAUDE.md` §3 |
 | USB-UART module: Electrokit 41035670 = Waveshare "USB TO TTL (D)", FT232RNL; leads red VCC, black GND, green TXD, blue RXD; 3.3 V/5 V switch (5 V needed) | `[C]` colours (wiki fetched); switch position `[H]` until measured | Waveshare wiki |
 | FTDI VCP driver 2.12.36.20 supports Windows 10/11 | `[C]` (page fetched) | FTDI page |
 | Windows Update installs the driver automatically; PuTTY accepts 31250 | `[H]` | untested |
-| DIN pin 2 is the centre of the arc; pins 4 and 5 are its neighbours; diode stripe = cathode; 6N138 pinout | `[I]` general knowledge, unverified | — |
+| DIN pin 2 is the centre of the arc; pins 4 and 5 are its neighbours; diode stripe = cathode; 6N138 pinout | `[C]` confirmed by the owner (2026-11-03) | owner |
+| Booting with USER held starts the ROM monitor | `[C]` confirmed by the owner (2026-11-03); the LCD stays empty in monitor mode, a few seconds of USER at power-on were enough (minimum hold time not measured); the monitor answers `M` over the link | owner |
 | Colours of the DIN cable wires: owner's list pin 1 red, 4 white, 2 yellow, 5 green, 3 blue; **bench 2026-11-03: plug A white = pin-4 side (T1 pole 1, hole 3c), green = pin-5 side; plug B the other way round: green on T2 pole 1 (22h), white on pole 2 (23h)** | `[C]` bench (Focusrite OUT received on plug A; W-30 played a note on plug B); pins 1–3 of plug B, and the contradiction with the owner's list for plug B, unresolved (no continuity check) | owner bench test, README §4.2 |
 
 ### Circuit in one paragraph
@@ -73,7 +75,7 @@ When the folder is placed in the repository, a suggested location is a new top-l
 - Design, schematic, breadboard drawings and README: **written 2026-11-01, not yet built.** The generated check proves layout == schematic; it does not prove the bench.
 - Software: PuTTY/driver not yet confirmed on the owner's PC. No `tools/w30_l2.py` yet.
 - Built and bench-tested by the owner (2026-11-03) `[C]`: Test 1 loopback passes (fails with LB2 removed); module RXD idles at 5.2 V; PC chain returns `90 3c 40` in Python; a Focusrite MIDI OUT was received through plug A (`docs/rx.py`); the W-30 (OS 1.07 from SCSI, booted normally) sends keys to `rx.py` and PuTTY; a MIDI note sent with `docs/tx.py` played on the W-30 after the plug-B wires were swapped (green on T2 pole 1 = hole 22h, white on pole 2 = hole 23h). Earlier W-30 silence was probably the unit's state (not booted normally), not the adapter `[H]`.
-- Not yet done: ROM-monitor session (Test 2 with USER at power-on: `M` and `R`), continuity check of the DIN cable colours (plug B differs from the owner's list for pins 4/5; pins 1–3 of plug B unrecorded), 5 V measurement is done, evidence files in `docs/evidence/`.
+- Not yet done: ROM-monitor session beyond `M` (the `R` and other commands are documented in a separate project), continuity check of the DIN cable colours (plug B differs from the owner's list for pins 4/5; pins 1–3 of plug B unrecorded), a red–black 5 V measurement is not recorded (RXD idles at 5.2 V), evidence files in `docs/evidence/`.
 - Repository follow-up (not yet committed): OQ-032 note, a **new OQ** for the L2 link hardware, `docs/build-test-log.md` L2 row ("not started" → "adapter designed"), a sentence in `HSL-L-07`, evidence file `docs/evidence/monitor_framing_emulated_2026-10-23.txt`.
 
 ## 7. Next tasks (suggested order)
