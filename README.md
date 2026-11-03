@@ -113,16 +113,16 @@ would be the remedy `[H]` (pin 1 /OE and 7 → GND, 14 → +5 V, unused inputs a
 | Ref | Part | Value / note | Electrokit article |
 |---|---|---|---|
 | — | USB-UART module | Waveshare "USB TO TTL (D)", FT232RNL, 3.3 V / 5 V switch, four female Dupont leads | 41035670 |
-| IC1 | 6N138 | optocoupler, DIP-8 | (see your order) |
-| R1, R4, R5 | resistor | 220 Ω, 5 %, 0.25 W (red red brown gold) | (see your order) |
-| R2 | resistor | 270 Ω, 5 %, 0.25 W (red violet brown gold) | (see your order) |
+| IC1 | 6N138 | optocoupler, DIP-8 | 40306138 |
+| R1, R4, R5 | resistor | 220 Ω, 5 %, 0.25 W (red red brown gold) | 40810222 |
+| R2 | resistor | 270 Ω, 5 %, 0.25 W (red violet brown gold) | 40810227 |
 | C1 | capacitor | 100 nF ceramic, Y5V, 5 mm pitch | 41003038 |
 | D1 | diode | **1N4001** (substitute; 1N4148 was out of stock) or 1N4148 elsewhere | 40310001 |
-| (opt.) T1, T2 | screw terminals | 2-pole, 2.54 mm pitch, breadboard-compatible; **optional** — the cable wires can go straight into the breadboard holes | (see your order) |
-| — | MIDI/DIN cable | 5-pin DIN, 180°, cut in the middle → two plugs with ~0.5 m of wire each (or two cables) | (see your order) |
-| — | breadboard | 830-point style, rows a–j, two rails top and bottom | (see your order) |
-| — | jumper wires | male-male, several colours | (see your order) |
-| (opt.) | 74HCT125N | only for Variant B | — |
+| (opt.) T1, T2 | screw terminals | 2-pole, 2.54 mm pitch, breadboard-compatible; **optional** — the cable wires can go straight into the breadboard holes | 41002382 |
+| — | MIDI/DIN cable | 5-pin DIN, 180°, cut in the middle → two plugs with ~0.5 m of wire each (or two cables) | 41022451 |
+| — | breadboard | 840-point style, rows a–j, two rails top and bottom | 10160845 |
+| — | 2x jumper wires | male-male, several colours | 41035551 |
+| (opt.) | 74HCT125N | only for Variant B | 40380125 |
 
 Article numbers marked "see your order" were not recorded in the project; do not guess them.
 The three numbers above are from the shopping list made earlier (`[C]` that the numbers were given then; stock may change).
