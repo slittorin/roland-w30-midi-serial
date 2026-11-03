@@ -101,8 +101,8 @@
 <text x="80" y="735" font-size="12" text-anchor="start" fill="#222" font-weight="bold" font-style="normal">5</text>
 <text x="70" y="786" font-size="11" text-anchor="start" fill="#444" font-weight="normal" font-style="normal">DIN-OUT stub: cut MIDI cable, half B</text>
 <text x="70" y="801" font-size="11" text-anchor="start" fill="#444" font-weight="normal" font-style="normal">plug end -&gt; W-30 MIDI IN socket</text>
-<text x="70" y="820" font-size="11" text-anchor="start" fill="#444" font-weight="normal" font-style="normal">pin 4 wire colour: white</text>
-<text x="70" y="836" font-size="11" text-anchor="start" fill="#444" font-weight="normal" font-style="normal">pin 5 wire colour: green</text>
+<text x="70" y="820" font-size="11" text-anchor="start" fill="#444" font-weight="normal" font-style="normal">pin 4 wire colour: green</text>
+<text x="70" y="836" font-size="11" text-anchor="start" fill="#444" font-weight="normal" font-style="normal">pin 5 wire colour: white</text>
 <line x1="134" y1="650" x2="222" y2="650" stroke="#222" stroke-width="2" stroke-linecap="round"/>
 <rect x="222.0" y="641" width="56" height="18" rx="0" fill="#fff" stroke="#222" stroke-width="2"/>
 <text x="250" y="635" font-size="12" text-anchor="middle" fill="#222" font-weight="bold" font-style="normal">R4</text>

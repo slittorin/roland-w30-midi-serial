@@ -161,8 +161,13 @@ FONT = "Arial, Helvetica, sans-serif"
 COL = {"red": "#d62728", "black": "#1a1a1a", "blue": "#1f77b4", "green": "#2ca02c",
        "orange": "#ff7f0e", "gold": "#d4a017", "violet": "#8e44ad", "grey": "#888",
        "white": "#ffffff", "yellow": "#f2c200"}
-# Wire colour of each DIN pin on the owner's cable [C] (stated by the owner, 2026-11-02; both plug halves assumed identical).
+# Wire colour of each DIN pin on the owner's cable [C] (stated by the owner, 2026-11-02).
 DIN_WIRE = {1: "red", 4: "white", 2: "yellow", 5: "green", 3: "blue"}
+# Plug A (receive, T1) [C]: bench test 2026-11-03, a MIDI source (Focusrite OUT) was received with white on pole 1, green on pole 2.
+# Plug B (send, T2) [C]: bench test 2026-11-03, the W-30 played a note only after the two wires were swapped: green on pole 1 (pin 4
+# side), white on pole 2 (pin 5 side). So plug B is wired the other way round from the owner's list; pins 1-3 of plug B are not recorded.
+WIRE_A = {4: "white", 5: "green"}
+WIRE_B = {4: "green", 5: "white"}
 
 
 def esc(s):
@@ -268,8 +273,8 @@ def schematic():
     terminal(s, 70, 205, 64, 240, "J1 = T1", [(250, "4"), (410, "5")])
     s.text(70, 466, "DIN-IN stub: cut MIDI cable, half A", 11, fill="#444")
     s.text(70, 481, "plug end -> W-30 MIDI OUT socket", 11, fill="#444")
-    s.text(70, 500, f"pin 4 wire colour: {DIN_WIRE[4]}", 11, fill="#444")
-    s.text(70, 516, f"pin 5 wire colour: {DIN_WIRE[5]}", 11, fill="#444")
+    s.text(70, 500, f"pin 4 wire colour: {WIRE_A[4]}", 11, fill="#444")
+    s.text(70, 516, f"pin 5 wire colour: {WIRE_A[5]}", 11, fill="#444")
     # R1
     s.line(134 - 12 + 12, 250, 222, 250)
     res_h(s, 250, 250, "R1", "220 Ω")
@@ -340,8 +345,8 @@ def schematic():
     terminal(s, 70, 605, 64, 160, "J2 = T2", [(650, "4"), (730, "5")])
     s.text(70, 786, "DIN-OUT stub: cut MIDI cable, half B", 11, fill="#444")
     s.text(70, 801, "plug end -> W-30 MIDI IN socket", 11, fill="#444")
-    s.text(70, 820, f"pin 4 wire colour: {DIN_WIRE[4]}", 11, fill="#444")
-    s.text(70, 836, f"pin 5 wire colour: {DIN_WIRE[5]}", 11, fill="#444")
+    s.text(70, 820, f"pin 4 wire colour: {WIRE_B[4]}", 11, fill="#444")
+    s.text(70, 836, f"pin 5 wire colour: {WIRE_B[5]}", 11, fill="#444")
     s.line(134, 650, 222, 650)
     res_h(s, 250, 650, "R4", "220 Ω")
     s.line(278, 650, 360, 650)
@@ -519,14 +524,13 @@ def breadboard(loopback=False):
     s.text(hx(17) + 12, ya + 4, "← STRIPE end (K) = column 15", 10, fill="#b00020", weight="bold")
     s.text(xa_ - 8, ya + 4, "A", 10, "end", fill="#333", weight="bold")
 
-    # ---------- cable-wire holes (the screw terminal is optional: dashed outline) ----------
-    def wire_holes(hole1, hole2):
+    # ---------- cable-wire holes (screw terminals are optional and not drawn) ----------
+    def wire_holes(hole1, hole2, wires):
         (x1, y1), (x2, y2) = hole_xy(hole1), hole_xy(hole2)
-        s.rect(x1 - 12, y1 - 12, (x2 - x1) + 24, 24, fill="none", stroke="#2f6fb5", sw=1.2, rx=4, dash="3 3")
-        s.circle(x1, y1, 4, COL[DIN_WIRE[4]], "#555", 1.2)
-        s.circle(x2, y2, 4, COL[DIN_WIRE[5]], "#555", 1.2)
-    wire_holes(PLACEMENT["T1.1"], PLACEMENT["T1.2"])
-    wire_holes(PLACEMENT["T2.1"], PLACEMENT["T2.2"])
+        s.circle(x1, y1, 4, COL[wires[4]], "#555", 1.2)
+        s.circle(x2, y2, 4, COL[wires[5]], "#555", 1.2)
+    wire_holes(PLACEMENT["T1.1"], PLACEMENT["T1.2"], WIRE_A)
+    wire_holes(PLACEMENT["T2.1"], PLACEMENT["T2.2"], WIRE_B)
 
     # ---------- jumper wires ----------
     def wire_path(a, b, c, bow=0):
@@ -600,10 +604,10 @@ def breadboard(loopback=False):
         for pin, d in ((4, f"M 100 {t1y - 6} L 120 {t1y} L {t1x} {t1y}"),
                        (5, f"M 100 {t1y + 6} L 120 {t1y + 12} L {t1b} {t1y + 12} L {t1b} {t1y}")):
             s.path(d, "#555", 6)
-            s.path(d, COL[DIN_WIRE[pin]], 4)
+            s.path(d, COL[WIRE_A[pin]], 4)
         for k, pin in enumerate((4, 5)):
-            s.text(24, t1y + 76 + 15 * k, f"pin {pin} wire: {DIN_WIRE[pin]}", 10, fill="#222")
-        s.lines(24, t1y + 106, ["wire ends go straight into", "holes 3c (white), 4c (green)", "optional: T1 screw terminal", "on the same two holes"], 10, 13, "#2f6fb5")
+            s.text(24, t1y + 76 + 15 * k, f"pin {pin} wire: {WIRE_A[pin]}", 10, fill="#222")
+        s.lines(24, t1y + 106, ["wire ends go straight into", "holes 3c (white), 4c (green)"], 10, 13, "#2f6fb5")
         plug(60, t1y, "DIN plug A")
         s.text(24, t1y + 58, "-> W-30 MIDI OUT socket", 10, fill="#444")
         (t2x, t2y) = hole_xy(PLACEMENT["T2.2"])
@@ -611,10 +615,10 @@ def breadboard(loopback=False):
         for pin, d in ((5, f"M {bx1 + 70} {t2y - 6} L {bx1 + 50} {t2y} L {t2x} {t2y}"),
                        (4, f"M {bx1 + 70} {t2y + 6} L {bx1 + 50} {t2y + 12} L {t2a} {t2y + 12} L {t2a} {t2y}")):
             s.path(d, "#555", 6)
-            s.path(d, COL[DIN_WIRE[pin]], 4)
+            s.path(d, COL[WIRE_B[pin]], 4)
         for k, pin in enumerate((4, 5)):
-            s.text(bx1 + 40, t2y + 76 + 15 * k, f"pin {pin} wire: {DIN_WIRE[pin]}", 10, fill="#222")
-        s.lines(bx1 + 40, t2y + 106, ["wire ends go straight into", "holes 22h (white), 23h (green)", "optional: T2 screw terminal", "on the same two holes"], 10, 13, "#2f6fb5")
+            s.text(bx1 + 40, t2y + 76 + 15 * k, f"pin {pin} wire: {WIRE_B[pin]}", 10, fill="#222")
+        s.lines(bx1 + 40, t2y + 106, ["wire ends go straight into", "holes 22h (green), 23h (white)"], 10, 13, "#2f6fb5")
         plug(bx1 + 95, t2y, "DIN plug B")
         s.text(bx1 + 40, t2y + 58, "-> W-30 MIDI IN socket", 10, fill="#444")
 
@@ -644,7 +648,7 @@ def breadboard(loopback=False):
         "2. 6N138: notch or dot = pin 1 side. With the notch on the left, pins 1-4 run left to right along the lower row (e), pins 8-5 along the upper row (f), pin 8 above pin 1.",
         "3. Resistor bands (4-band carbon film): 220 \u03a9 = red red brown gold; 270 \u03a9 = red violet brown gold. Check each one with the multimeter before it goes in.",
         "4. Module leads (Waveshare wiki): VCC red, GND black, TXD green, RXD blue. Measure red to black = 5 V before connecting anything else (module switch must be on 5 V).",
-        "5. Cable wires go straight into the holes: white (DIN pin 4) into 3c and 22h, green (pin 5) into 4c and 23h (optional screw terminals T1/T2 on the same holes). If nothing arrives from the W-30, swap the two wires in T1; if it does not react, swap them in T2.",
+        "5. Cable wires go straight into the holes: plug A: white into 3c, green into 4c. Plug B: green into 22h, white into 23h (bench-verified; B is wired the other way round).",
         "6. Rails: only the TOP rails are used (+ = red line, \u2212 = blue line). If your board has split rails, use the half that W1, W2 and W5-W8 can all reach.",
         "7. Not connected: 6N138 pins 1, 4 and 7; DIN pins 1 (red), 2 (yellow), 3 (blue); the cable shield. There is no ground connection to the W-30.",
         "Hole-by-hole table: README.md section 5.   Regenerate the drawings and re-check the layout with:  python -I docs/make_diagrams.py",

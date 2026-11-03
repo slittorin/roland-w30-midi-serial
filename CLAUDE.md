@@ -41,7 +41,7 @@ A breadboard adapter that makes the two MIDI DIN sockets of the Roland W-30 usab
 | FTDI VCP driver 2.12.36.20 supports Windows 10/11 | `[C]` (page fetched) | FTDI page |
 | Windows Update installs the driver automatically; PuTTY accepts 31250 | `[H]` | untested |
 | DIN pin 2 is the centre of the arc; pins 4 and 5 are its neighbours; diode stripe = cathode; 6N138 pinout | `[I]` general knowledge, unverified | — |
-| Colours of the DIN cable wires: pin 1 red, 4 white, 2 yellow, 5 green, 3 blue (both halves assumed identical) | `[C]` stated by the owner for his cable (2026-11-02); equality of the two halves `[H]` until a continuity check | owner, README §4.2 |
+| Colours of the DIN cable wires: owner's list pin 1 red, 4 white, 2 yellow, 5 green, 3 blue; **bench 2026-11-03: plug A white = pin-4 side (T1 pole 1, hole 3c), green = pin-5 side; plug B the other way round: green on T2 pole 1 (22h), white on pole 2 (23h)** | `[C]` bench (Focusrite OUT received on plug A; W-30 played a note on plug B); pins 1–3 of plug B, and the contradiction with the owner's list for plug B, unresolved (no continuity check) | owner bench test, README §4.2 |
 
 ### Circuit in one paragraph
 
@@ -72,7 +72,8 @@ When the folder is placed in the repository, a suggested location is a new top-l
 - Parts: all components at home (owner, 2026-11-01). Whether the optional 74HCT125N (Variant B) was bought, and whether D1 is a 1N4001 or a 1N4148, is not recorded.
 - Design, schematic, breadboard drawings and README: **written 2026-11-01, not yet built.** The generated check proves layout == schematic; it does not prove the bench.
 - Software: PuTTY/driver not yet confirmed on the owner's PC. No `tools/w30_l2.py` yet.
-- Not yet done: build, 5 V measurement, Test 1 (loopback), Test 2 (W-30 session), continuity check of the DIN cable colours (stated by the owner, not yet measured).
+- Built and bench-tested by the owner (2026-11-03) `[C]`: Test 1 loopback passes (fails with LB2 removed); module RXD idles at 5.2 V; PC chain returns `90 3c 40` in Python; a Focusrite MIDI OUT was received through plug A (`docs/rx.py`); the W-30 (OS 1.07 from SCSI, booted normally) sends keys to `rx.py` and PuTTY; a MIDI note sent with `docs/tx.py` played on the W-30 after the plug-B wires were swapped (green on T2 pole 1 = hole 22h, white on pole 2 = hole 23h). Earlier W-30 silence was probably the unit's state (not booted normally), not the adapter `[H]`.
+- Not yet done: ROM-monitor session (Test 2 with USER at power-on: `M` and `R`), continuity check of the DIN cable colours (plug B differs from the owner's list for pins 4/5; pins 1–3 of plug B unrecorded), 5 V measurement is done, evidence files in `docs/evidence/`.
 - Repository follow-up (not yet committed): OQ-032 note, a **new OQ** for the L2 link hardware, `docs/build-test-log.md` L2 row ("not started" → "adapter designed"), a sentence in `HSL-L-07`, evidence file `docs/evidence/monitor_framing_emulated_2026-10-23.txt`.
 
 ## 7. Next tasks (suggested order)
@@ -88,7 +89,7 @@ When the folder is placed in the repository, a suggested location is a new top-l
 
 - Lead with the answer or the next concrete step; short mentoring asides on first use of a concept.
 - State assumptions and proceed; ask only when the answer changes what you would do.
-- Always give the colour/direction for any wiring instruction (module lead colour, DIN wire colour: pin 4 white, pin 5 green, **diode stripe = cathode = column 15**).
+- Always give the colour/direction for any wiring instruction (module lead colour, DIN wire colour: plug A white = pin 4 / green = pin 5, plug B green = pin 4 / white = pin 5, **diode stripe = cathode = column 15**).
 - End every proposal with steps the owner can run in VS Code (terminal commands or *Terminal → Run Task…*), split into **one logical change per commit** with the repository prefixes (`docs:`, `tools:`, `tests:`, `context:`, `rom:`, `os:`, `build:`); commit body states certainty and source of new facts. Windows 11 / PowerShell, Python 3.11+, run scripts with `python -I`.
 - Never describe something as verified unless a script, test or measurement reproduced it; the drawings are "checked against the net list", not "tested".
 - Run pytest with `-q --tb=short` and report failures only. Never read whole large files or binaries.

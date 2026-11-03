@@ -561,12 +561,10 @@
 <rect x="716" y="450" width="196" height="16" rx="3" fill="#f3f0e6" stroke="none" stroke-width="0"/>
 <text x="722" y="462" font-size="10" text-anchor="start" fill="#b00020" font-weight="bold" font-style="normal">← STRIPE end (K) = column 15</text>
 <text x="552" y="462" font-size="10" text-anchor="end" fill="#333" font-weight="bold" font-style="normal">A</text>
-<rect x="278" y="446" width="54" height="24" rx="4" fill="none" stroke="#2f6fb5" stroke-width="1.2" stroke-dasharray="3 3"/>
 <circle cx="290" cy="458" r="4" fill="#ffffff" stroke="#555" stroke-width="1.2"/>
 <circle cx="320" cy="458" r="4" fill="#2ca02c" stroke="#555" stroke-width="1.2"/>
-<rect x="848" y="270" width="54" height="24" rx="4" fill="none" stroke="#2f6fb5" stroke-width="1.2" stroke-dasharray="3 3"/>
-<circle cx="860" cy="282" r="4" fill="#ffffff" stroke="#555" stroke-width="1.2"/>
-<circle cx="890" cy="282" r="4" fill="#2ca02c" stroke="#555" stroke-width="1.2"/>
+<circle cx="860" cy="282" r="4" fill="#2ca02c" stroke="#555" stroke-width="1.2"/>
+<circle cx="890" cy="282" r="4" fill="#ffffff" stroke="#555" stroke-width="1.2"/>
 <path d="M 300 118 C 300 157.6 290 144.4 290 184" fill="none" stroke="#d62728" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <circle cx="300" cy="118" r="4.5" fill="#d62728" stroke="#fff" stroke-width="1"/>
 <circle cx="290" cy="184" r="4.5" fill="#d62728" stroke="#fff" stroke-width="1"/>
@@ -641,8 +639,6 @@
 <text x="24" y="549" font-size="10" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">pin 5 wire: green</text>
 <text x="24" y="564" font-size="10" text-anchor="start" fill="#2f6fb5" font-weight="normal" font-style="normal">wire ends go straight into</text>
 <text x="24" y="577" font-size="10" text-anchor="start" fill="#2f6fb5" font-weight="normal" font-style="normal">holes 3c (white), 4c (green)</text>
-<text x="24" y="590" font-size="10" text-anchor="start" fill="#2f6fb5" font-weight="normal" font-style="normal">optional: T1 screw terminal</text>
-<text x="24" y="603" font-size="10" text-anchor="start" fill="#2f6fb5" font-weight="normal" font-style="normal">on the same two holes</text>
 <circle cx="60" cy="458" r="22" fill="#d0d0d0" stroke="#555" stroke-width="2"/>
 <circle cx="46" cy="462" r="2.6" fill="#444" stroke="none" stroke-width="1"/>
 <circle cx="53" cy="450" r="2.6" fill="#444" stroke="none" stroke-width="1"/>
@@ -652,15 +648,13 @@
 <text x="60" y="498" font-size="11" text-anchor="middle" fill="#222" font-weight="bold" font-style="normal">DIN plug A</text>
 <text x="24" y="516" font-size="10" text-anchor="start" fill="#444" font-weight="normal" font-style="normal">-&gt; W-30 MIDI OUT socket</text>
 <path d="M 1215 276 L 1195 282 L 890 282" fill="none" stroke="#555" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M 1215 276 L 1195 282 L 890 282" fill="none" stroke="#2ca02c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M 1215 276 L 1195 282 L 890 282" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M 1215 288 L 1195 294 L 860 294 L 860 282" fill="none" stroke="#555" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M 1215 288 L 1195 294 L 860 294 L 860 282" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="1185" y="358" font-size="10" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">pin 4 wire: white</text>
-<text x="1185" y="373" font-size="10" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">pin 5 wire: green</text>
+<path d="M 1215 288 L 1195 294 L 860 294 L 860 282" fill="none" stroke="#2ca02c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1185" y="358" font-size="10" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">pin 4 wire: green</text>
+<text x="1185" y="373" font-size="10" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">pin 5 wire: white</text>
 <text x="1185" y="388" font-size="10" text-anchor="start" fill="#2f6fb5" font-weight="normal" font-style="normal">wire ends go straight into</text>
-<text x="1185" y="401" font-size="10" text-anchor="start" fill="#2f6fb5" font-weight="normal" font-style="normal">holes 22h (white), 23h (green)</text>
-<text x="1185" y="414" font-size="10" text-anchor="start" fill="#2f6fb5" font-weight="normal" font-style="normal">optional: T2 screw terminal</text>
-<text x="1185" y="427" font-size="10" text-anchor="start" fill="#2f6fb5" font-weight="normal" font-style="normal">on the same two holes</text>
+<text x="1185" y="401" font-size="10" text-anchor="start" fill="#2f6fb5" font-weight="normal" font-style="normal">holes 22h (green), 23h (white)</text>
 <circle cx="1240" cy="282" r="22" fill="#d0d0d0" stroke="#555" stroke-width="2"/>
 <circle cx="1226" cy="286" r="2.6" fill="#444" stroke="none" stroke-width="1"/>
 <circle cx="1233" cy="274" r="2.6" fill="#444" stroke="none" stroke-width="1"/>
@@ -678,7 +672,7 @@
 <text x="40" y="792" font-size="12" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">2. 6N138: notch or dot = pin 1 side. With the notch on the left, pins 1-4 run left to right along the lower row (e), pins 8-5 along the upper row (f), pin 8 above pin 1.</text>
 <text x="40" y="818" font-size="12" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">3. Resistor bands (4-band carbon film): 220 Ω = red red brown gold; 270 Ω = red violet brown gold. Check each one with the multimeter before it goes in.</text>
 <text x="40" y="844" font-size="12" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">4. Module leads (Waveshare wiki): VCC red, GND black, TXD green, RXD blue. Measure red to black = 5 V before connecting anything else (module switch must be on 5 V).</text>
-<text x="40" y="870" font-size="12" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">5. Cable wires go straight into the holes: white (DIN pin 4) into 3c and 22h, green (pin 5) into 4c and 23h (optional screw terminals T1/T2 on the same holes). If nothing arrives from the W-30, swap the two wires in T1; if it does not react, swap them in T2.</text>
+<text x="40" y="870" font-size="12" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">5. Cable wires go straight into the holes: plug A: white into 3c, green into 4c. Plug B: green into 22h, white into 23h (bench-verified; B is wired the other way round).</text>
 <text x="40" y="896" font-size="12" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">6. Rails: only the TOP rails are used (+ = red line, − = blue line). If your board has split rails, use the half that W1, W2 and W5-W8 can all reach.</text>
 <text x="40" y="922" font-size="12" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">7. Not connected: 6N138 pins 1, 4 and 7; DIN pins 1 (red), 2 (yellow), 3 (blue); the cable shield. There is no ground connection to the W-30.</text>
 <text x="40" y="948" font-size="12" text-anchor="start" fill="#222" font-weight="normal" font-style="normal">Hole-by-hole table: README.md section 5.   Regenerate the drawings and re-check the layout with:  python -I docs/make_diagrams.py</text>

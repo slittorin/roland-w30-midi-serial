@@ -38,8 +38,8 @@ flowchart LR
     PC["Windows 11 PC<br/>PuTTY / Python"] -- USB --> MOD["USB-UART module<br/>FT232RNL, 5 V mode"]
     MOD -- "RXD (blue)" --- RX["Receive path<br/>6N138 opto + R1 R2 D1"]
     TX["Send path<br/>R4 + R5"] -- "TXD (green)" --- MOD
-    RX -- "T1 screw terminal<br/>DIN plug A" --> OUT["W-30 MIDI OUT<br/>(W-30 → PC)"]
-    TX -- "T2 screw terminal<br/>DIN plug B" --> IN["W-30 MIDI IN<br/>(PC → W-30)"]
+    RX -- "T1 wires<br/>DIN plug A" --> OUT["W-30 MIDI OUT<br/>(W-30 → PC)"]
+    TX -- "T2 wires<br/>DIN plug B" --> IN["W-30 MIDI IN<br/>(PC → W-30)"]
 ```
 
 | Direction | Path | Plug |
@@ -65,8 +65,8 @@ Net list (this is the single source of truth; the drawings are generated from it
 | A4 | T1 pole 1 (DIN pin 4 wire, white), R1 pin 1 |
 | LED_A | R1 pin 2, IC1 pin 2 (LED anode), **D1 cathode (stripe)** |
 | A5 | T1 pole 2 (DIN pin 5 wire, green), IC1 pin 3 (LED cathode), **D1 anode** |
-| B4 | T2 pole 1 (DIN pin 4 wire, white), R4 pin 2 |
-| B5 | T2 pole 2 (DIN pin 5 wire, green), R5 pin 2 |
+| B4 | T2 pole 1 (DIN pin 4 wire; **green** on plug B), R4 pin 2 |
+| B5 | T2 pole 2 (DIN pin 5 wire; **white** on plug B), R5 pin 2 |
 | not connected | IC1 pins 1, 4, 7; DIN pins 1 (red), 2 (yellow, shield pin), 3 (blue); cable shield |
 
 ### 2.3 How it works
@@ -105,7 +105,7 @@ unused inputs and /OE → GND). Do not build it unless Test 2 fails and Test 1 p
 | R2 | resistor | 270 Ω, 5 %, 0.25 W (red violet brown gold) | (see your order) |
 | C1 | capacitor | 100 nF ceramic, Y5V, 5 mm pitch | 41003038 |
 | D1 | diode | **1N4001** (substitute; 1N4148 was out of stock) or 1N4148 elsewhere | 40310001 |
-| T1, T2 | screw terminals | 2-pole, 2.54 mm pitch, breadboard-compatible | (see your order) |
+| (opt.) T1, T2 | screw terminals | 2-pole, 2.54 mm pitch, breadboard-compatible; **optional** — the cable wires can go straight into the breadboard holes | (see your order) |
 | — | MIDI/DIN cable | 5-pin DIN, 180°, cut in the middle → two plugs with ~0.5 m of wire each (or two cables) | (see your order) |
 | — | breadboard | 830-point style, rows a–j, two rails top and bottom | (see your order) |
 | — | jumper wires | male-male, several colours | (see your order) |
@@ -114,7 +114,7 @@ unused inputs and /OE → GND). Do not build it unless Test 2 fails and Test 1 p
 Article numbers marked "see your order" were not recorded in the project; do not guess them.
 The three numbers above are from the shopping list made earlier (`[C]` that the numbers were given then; stock may change).
 
-Tools: multimeter (continuity, DC volts, diode test, resistance), wire stripper, small screwdriver for the terminals, tape for labelling.
+Tools: multimeter (continuity, DC volts, diode test, resistance), wire stripper, small screwdriver (only if you use the optional screw terminals), tape for labelling.
 
 ---
 
@@ -134,20 +134,25 @@ Colours as documented by Waveshare (verified by fetching the wiki); still check 
 The drawings show each module lead in its real colour. A male-male jumper extends each lead; the jumper may be any colour,
 **the lead colour is what you match**. If TXD and RXD seem reversed (loopback shows nothing), see section 9.
 
-### 4.2 MIDI / DIN cable — wire colours `[C]` (stated by the owner for his own cable, 2026-11-02)
+### 4.2 MIDI / DIN cable — wire colours `[C]` (owner's list 2026-11-02; bench test 2026-11-03)
 
-Wire colour of each DIN pin on the cable you bought (owner's statement; both halves of the cut cable are assumed to be
-wired identically — a continuity check, probe on the plug pin and on the bare wire end, would turn that into a measurement):
+Wire colour of each DIN pin on the cable you bought. The owner's list is the starting point; the bench tests of 2026-11-03
+showed that **plug B's pin 4 and pin 5 wires are the other way round** from plug A:
 
-| DIN pin (on the plug) | Function in this project | Wire colour — plug A | Wire colour — plug B |
+| DIN pin (on the plug) | Function in this project | Wire colour — plug A (receive, T1) | Wire colour — plug B (send, T2) |
 |---|---|---|---|
-| 4 | current source side | **white** | **white** |
-| 5 | current sink side | **green** | **green** |
-| 2 (centre of the arc) | shield pin, **not connected** | yellow | yellow |
-| 1 | not used, **not connected** | red | red |
-| 3 | not used, **not connected** | blue | blue |
+| 4 | current source side | **white** `[C]` bench: MIDI from a Focusrite received | **green** `[C]` bench: the W-30 played a note |
+| 5 | current sink side | **green** `[C]` | **white** `[C]` |
+| 2 (centre of the arc) | shield pin, **not connected** | yellow (owner) | not recorded |
+| 1 | not used, **not connected** | red (owner) | not recorded |
+| 3 | not used, **not connected** | blue (owner) | not recorded |
 
-So at the screw terminals: **pole 1 = white wire (pin 4)**, **pole 2 = green wire (pin 5)**. Cut short, isolate with tape and
+The two pin-4/5 rows rest on the bench result, not on a continuity check: the wire pair that works in the circuit's
+"pole 1 = pin 4 side" position is called pin 4. **Contradiction to settle:** the owner's list says white = pin 4 and green =
+pin 5 for the whole cable, but plug B behaves the other way round. A continuity check (plug pin to wire end, W-30 off) on both
+plugs would show whether the two halves are wired differently or the list holds for one half only.
+
+At T1 (plug A): **pole 1 = white wire (pin 4)**, **pole 2 = green wire (pin 5)**. At T2 (plug B): **pole 1 = green wire (pin 4)**, **pole 2 = white wire (pin 5)**. Cut short, isolate with tape and
 leave open: red, yellow, blue and any braided shield. Note `[H]`: yellow is the pin-2 wire; whether your cable also has a
 separate braid, and whether it is joined to pin 2, is not recorded.
 
@@ -161,9 +166,9 @@ Simple diagram, looking at the **front of the plug** (the pin end, pins towards 
 
 Order along the arc: **1 – 4 – 2 – 5 – 3**. The left/right mirror image applies to the *socket* (and to the solder side of a
 plug), so rely on the *order along the arc*, not on "left" and "right".
-Your wire colours already say which neighbour is 4 and which is 5, so the swap rule below is only the **fallback** if a test fails (for example if the colours were assigned differently on a half of the cable):
+The swap rule below is how plug B was resolved on the bench; keep it as the fallback if a plug ever misbehaves:
 
-1. Connect pole 1 = white (pin 4 wire), pole 2 = green (pin 5 wire) at **both** T1 and T2.
+1. Connect pole 1 = white, pole 2 = green at T1, and pole 1 = green, pole 2 = white at T2 (the working state, section 5).
 2. If **nothing arrives** from the W-30 (no reply to `M`), swap the two wires in **T1** (plug A).
 3. If the W-30 **does not react** to commands, swap the two wires in **T2** (plug B).
 4. A wrong polarity is expected to be harmless `[H]`: on the receive side D1 protects the LED; on the send side nothing in this circuit can be damaged by reversed current direction, and the W-30's input is built for this circuit (general knowledge, unverified).
@@ -180,7 +185,7 @@ Your wire colours already say which neighbour is 4 and which is 5, so the swap r
 | W4 | green (module lead green) | TXD (to send path) |
 | W5, W7, W8 | red | +5 V to IC1 pin 8 / R2 / R4 |
 | W6 | black | GND to IC1 pin 5 |
-| W9 | orange | T1 pole 1 → R1 (DIN pin 4 = white wire side) |
+| W9 | orange | T1 pole 1 → R1 (DIN pin 4 = white wire side, plug A) |
 | W10, W11 | gold/yellow | the DIN pin 5 (green wire) side → D1 anode → IC1 pin 3 |
 | LB1, LB2 | violet | loopback test only |
 
@@ -206,7 +211,10 @@ Use the **row letters and column numbers printed on your board**; the drawing as
 the two halves **not** joined across the centre gap, top rails used (− blue in the top row, + red below it), bottom rails unused (− above, + in the bottom row). Some boards split the rails in the middle — then use the half
 that W1, W2 and W5–W8 can all reach (or bridge the split).
 
-Screw-terminal bodies cover about one row above and below their pins; the layout already keeps other parts out of those rows.
+**Cable wires:** T1 and T2 are simply the holes where the cable wires enter the board. Strip about 8 mm of each wire end
+(tin it lightly, or crimp or solder a pin on it so it grips the hole) and push it straight in: plug A **white → 3c, green → 4c**;
+plug B **green → 22h, white → 23h** (bench-verified). A 2-pole screw terminal on the same two holes is **optional** and works
+the same way (its body covers about one row above and below, and the layout keeps other parts out of those rows).
 
 ### Hole-by-hole table (generated by `python -I docs/make_diagrams.py --table`)
 
@@ -219,8 +227,8 @@ Screw-terminal bodies cover about one row above and below their pins; the layout
 | R4 220 Ω | 1 @ 26j, 2 @ 22j | |
 | R5 220 Ω | 1 @ 27f, 2 @ 23f | |
 | D1 diode | A @ 12c, K @ 15c | stripe on K |
-| T1 screw terminal | 1 @ 3c, 2 @ 4c | |
-| T2 screw terminal | 1 @ 22h, 2 @ 23h | |
+| T1 cable wires (optional screw terminal) | 1 white @ 3c, 2 green @ 4c | |
+| T2 cable wires (optional screw terminal) | 1 green @ 22h, 2 white @ 23h | |
 | W1 (red) | MOD.VCC ↔ rail T+ col 3 | module VCC (+5 V) to + rail |
 | W2 (black) | MOD.GND ↔ rail T- col 5 | module GND to − rail |
 | W3 (blue) | MOD.RXD ↔ 16j | module RXD to 6N138 pin 6 (opto output) |
@@ -255,7 +263,7 @@ Pins used: 2 (LED anode), 3 (LED cathode), 5 (GND), 6 (output), 8 (+5 V). Pins 1
    * +5 V rail ↔ − rail: no beep, resistance high (> 1 kΩ). A beep = short.
    * IC1 pin 8 ↔ rail +: beep. IC1 pin 5 ↔ rail −: beep.
 6. **Power on (USB plugged in, W-30 not connected).** Measure: module red lead to black lead ≈ 5 V; IC1 pin 8 to pin 5 ≈ 5 V. If it reads 3.3 V, flip the module switch.
-7. **Cable wires into T1/T2** only after Test 1 has passed. Plugs go into the W-30 only with the W-30 switched off (Test 2, step 1).
+7. **Cable wires into the T1/T2 holes** (or the optional screw terminals) only after Test 1 has passed. Plugs go into the W-30 only with the W-30 switched off (Test 2, step 1).
 
 ---
 
@@ -296,7 +304,7 @@ with serial.Serial("COM5", 31250, bytesize=8, parity="N", stopbits=1, timeout=1.
 
 Proves driver, COM port, baud rate, 6N138, resistors and wiring in one go, **without** the W-30.
 
-1. Leave T1/T2 free (no cable wires). Add the violet jumpers **LB1**: column 22 row f → column 9 row a, **LB2**: column 23 row j → column 12 row e.
+1. Leave the T1/T2 holes free (no cable wires). Add the violet jumpers **LB1**: column 22 row f → column 9 row a, **LB2**: column 23 row j → column 12 row e.
 2. PuTTY on `COMx`, 31250, 8N1, no flow control, **Local echo OFF**. Plug in USB.
 3. Type characters. Each one travels TXD → R5 → loop → 6N138 → RXD and appears **only if the circuit works**.
 4. Pass criterion: what you type appears on the screen, and it stops appearing when you pull LB2.
@@ -309,7 +317,7 @@ If nothing appears: re-check baud rate and that local echo is off; swap W3/W4 at
 **Before the first connection**
 * Back up the W-30's user data (samples, sequences) to a separate medium. The first session is read-only, but the rule applies from now on `[C, CLAUDE.md §11]`.
 * ESD care; do not connect or disconnect plugs with power on.
-* Cable colour table (4.2) checked against your cable (white = pin 4, green = pin 5); plugs A and B labelled.
+* Cable colour table (4.2) matches the bench state: plug A white → 3c, green → 4c; plug B green → 22h, white → 23h; plugs A and B labelled.
 
 **Steps**
 1. W-30 off. Plug A → MIDI OUT socket, plug B → MIDI IN socket. PC side as in Test 1 (USB plugged in), PuTTY open with **Local echo ON**.
@@ -375,8 +383,8 @@ Regenerate and re-check: `python -I docs/make_diagrams.py` (add `--table` to pri
 
 ## 11. Open points
 
-* Colours of the DIN cable wires (4.2) — recorded by the owner `[C]`; the assumption that both cable halves are wired alike is not yet checked by continuity.
-* Which of the two neighbours of the centre pin is DIN pin 4 on the cut plug (the colours say white; the swap rule remains the fallback).
+* Colours of the DIN cable wires (4.2): plug A and plug B differ for pins 4/5 `[C]` (bench); pins 1–3 of plug B are not recorded, and no continuity check has been done yet.
+* Which of the two neighbours of the centre pin is DIN pin 4 on each cut plug: resolved on the bench by the swap rule, not yet by continuity (see 4.2).
 * USER-button entry of the monitor and the LCD behaviour on the real unit (record in the repository; extends OQ-032).
 * New open question to register in `docs/open-questions.md` (next free OQ id): *L2 link hardware — is the 31,250 baud MIDI path to the ROM monitor working on the owner's unit?* Resolved by Test 2.
 * 6N138 pin 7 left open, module-switch position for 5 V, FTDI driver via Windows Update, PuTTY at 31250, TXD drive strength: all unverified until built.
