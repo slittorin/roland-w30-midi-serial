@@ -27,7 +27,7 @@ Certainty: `[C]` = observed by the owner or reproduced by a script on the owner'
 | Other wires | owner's list: pin 1 red, pin 2 yellow, pin 3 blue | not recorded |
 
 `[C]` for the working positions (bench). The owner's list says white = pin 4 and green = pin 5 for the cable; plug B behaves the
-other way round. Not settled: no continuity check yet.
+other way round. Not settled: no continuity check was done or is planned.
 
 ## ROM monitor, `M` command
 
@@ -43,14 +43,13 @@ Reply to `M`, last bytes of the PuTTY log as hex `[C]`:
 
 Decoded: `ESC[21m`, two spaces, `i8096 MT MONITER  Ver 4.0   [ ON LINE ]`, `ESC[22m`, line feed `0A`, carriage return `0D`, `/` prompt.
 
-| Item | Emulator prediction (`tests/test_w30emu.py`) `[I]` | Unit `[C]` |
+| Item | Expected before the test `[I]` | Unit `[C]` |
 |---|---|---|
 | escape codes around the banner | `ESC[21m` … `ESC[22m` | same |
 | newline after the banner | `0A 0D` | same |
 | prompt | `/` | same |
 
-The earlier bytes in the same log end in `/` as well, which fits `/` being a prompt after each reply `[I]`. Commands other than `M`
-are documented in a separate project and are not described here.
+The earlier bytes in the same log end in `/` as well, which fits `/` being a prompt after each reply `[I]`. Commands other than `M` are out of scope here.
 
 ## Other facts confirmed by the owner
 
