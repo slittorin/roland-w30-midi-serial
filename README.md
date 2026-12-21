@@ -455,7 +455,7 @@ Cross-check without listening `[I]`: the OS's preset table gives each sound a St
 * The preset table (below) comes from the OS 1.10 system disk, page A = 1, tone blocks 0x8E00–0xADFF: name, RamNumber (= bank), Start, Stop, Loop, loop mode, rate `[I]` (the same data is in OS 1.06 and 1.07). It is not read from the unit: in monitor mode that RAM is empty.
 * Sound = samples **Start … Stop inclusive** of its bank; the next sound starts at Stop + 1 `[I]`. Several presets share the same range (for example DryTom 1 / 2, agogo HI / LO); they are separate WAVs with the same audio.
 * WAV: the 16-bit word as signed PCM, **30,000 Hz** for Rate 0 and 15,000 Hz for Rate 1. These rates are **nominal**; the true sample rate is probably 30.72 / 15.36 kHz `[H]`, so pitch in the WAVs is about 2.4 % low.
-* Loop: for loop mode forward and alternate a `smpl` loop from Loop to Stop is written. Loop = loop start is an assumption `[H]`; loop mode "one shot" and "reverse" get no loop chunk.
+* Loop: for loop mode forward and alternate a `smpl` loop from Loop to Stop is written. Loop = loop start and Stop = loop end are supported by the data `[I]` (section 13.6); loop mode "one shot" and "reverse" get no loop chunk.
 
 ### 13.4 The preset tone table
 
@@ -541,9 +541,21 @@ python -I docs/romdump.py export --from local/romdump_ra0 local/romdump_ra1 --ou
 
 Power-cycle the W-30 afterwards: the E800 registers are left at the last value written (their original value is unknown). The script sends only `/`, `M`, `R`, `W` (scratch RAM 0x7B00–0x7BFF; with `--ra` one byte each to E800–E81E) and `G` (0x075B and its own routine); it never writes the wave ROM or the DRAM, and it restores the scratch page. Back up the unit's data first.
 
-### 13.6 Open points
+### 13.6 What else the dump shows
 
-* The sample rate (30,000 vs 30.72 kHz) and the meaning of Loop are not measured.
-* Why E800 selects the bank, and what the power-up value of these registers is, is not traced.
+All numbers from `python -I docs/romdump.py check --from rom-dump`, reproducible from the files in `rom-dump/`.
+
+* **Loop = loop start, Stop = loop end `[I]`.** For the 30 forward and alternate loops, the value at Stop equals the value at Loop (within 3 median sample steps) in 26 of 30 cases and exactly equal in 14 (seam median: bank 3 0.0 steps, bank 2 0.8 steps). A playback that jumps from Stop back to Loop is seamless. The loop points were therefore placed at matching values, which would be unlikely under any other reading. Stop belongs to the sound (inclusive).
+* **Window facts `[C]`.** After the ROM sound start-up and *before* any E800 write, the first dump returned bank 3 for both 0x80–0xBF and 0xC0–0xFF. So the start-up leaves the bank register in the bank-3 state (or its value is irrelevant until written); the real power-up value is not known. C011 bit 7 is honoured for reads (0x80 and up reach the ROM). Bit 6 is ignored for the ROM.
+* **Unused ROM data `[C]`:** 1,080 samples at the end of bank 2 (0x3FBC8–0x3FFFF) and 19,038 samples in 11 ranges of bank 3 (the large ones: 0x322C1–0x32F38, 0x33A64–0x35D48, 0x36A98–0x36E15, 0x37968–0x3826F, 0x3F6B3–0x3FFFF) belong to none of the 64 presets and contain audio-like data (peaks 15,000–29,000, almost no zero samples). They may be sounds used by other tone tables or leftovers `[H]`; they are not exported to WAV.
+* **Shared ranges `[C]`:** 13 preset pairs in bank 2 and 3 in bank 3 overlap (for example agogo HI / LO, DryTom 1 / 2): one stored waveform is used by several presets.
+* **All 64 presets use Rate 0** (30 kHz nominal); the 15 kHz case is never exercised by the ROM presets.
+* **Sample-rate test, inconclusive `[I]`:** the saw / square presets are tuned loops with a whole number of cycles. Dividing the loop length by the cycle count and multiplying with the frequency of the tone's OrgKey gives an implied rate: saw1 29,970 Hz, square1 29,941 Hz (OrgKeys 66), saw2 30,576 Hz, square2 30,536 Hz (OrgKeys 79). The cycle lengths are whole samples (81, 39, ...), so the tuning error is about ±2 %, which is as large as the difference between 30,000 and 30,720 Hz. The data do not decide the rate.
+
+### 13.7 Open points
+
+* The true sample rate (30,000 vs 30.72 kHz) is not measured; the tuned loops of the synth presets cannot tell the two apart (section 13.6).
+* Why E800 selects the bank is not traced `[H]` (IC33 reading of the schematic). The power-up value is not known either; see section 13.6.
+* 20,118 ROM samples are used by no preset (section 13.6); what they are is open.
 * 7 of 34 bank-2 and 7 of 30 bank-3 sounds do not start at exactly 0; this was not investigated (they sound right to the owner as far as listened).
 * Only this unit (boot ROM 1.03) was used; other units or ROM versions were not tried. The wave ROM content is assumed to be the same in all W-30s `[H]`.
