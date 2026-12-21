@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""romdump.py - probe, dump and split the W-30 preset WAVE ROM (RamNumber 2 / 3) through the ROM monitor. EXPERIMENTAL, NOT YET RUN ON THE UNIT.
+"""romdump.py - probe, dump and split the W-30 preset WAVE ROM (RamNumber 2 / 3) through the ROM monitor. WORKED ON THE OWNER'S UNIT 2026-12-21 (README section 13).
 
 (The W-30's own 16 KB boot ROM v1.03 is not the wave ROM; the wave ROM is IC29 / IC30, LH534145 / LH534146.)
 
@@ -10,14 +10,22 @@ Why it might work (INFERRED / HYPOTHESIS; sources: the owner's reverse-engineeri
   * AGAINST: the OS cache-clear loop counts C011 over 0x7E..0x81, which looks like bit 7 being ignored (aliasing to blocks 0 / 1) [H].
   The `probe` command decides this on the unit. `dump` refuses unless the probe says DIFFERENT.
 
-Monitor commands sent (ROM 1.03, CLAUDE.md section 4 rule 1): '/', 'M', 'R AAAA NNNN' (read), 'W AAAA NNNN bytes' (ONLY inside the scratch
-page 0x7B00-0x7BFF), 'G AAAA 0000' (ONLY 0x075B = the ROM's own sound start-up, and our routine at 0x7B00). Nothing else. The wave ROM and
+FINDING of the first run (2026-12-21, owner's dump): blocks 0x80..0xFF DO return ROM-like data, but 0x80+k and 0xC0+k are identical, so C011 bit 6
+does not choose the bank; the data fits the BANK 3 tone boundaries (23 of 30 bank-3 tones start at exactly 0; bank-2 boundaries show no break) [I].
+HYPOTHESIS (next step): the bank (RamNumber bit 0) is the per-voice register E800 + 2 x voice that the OS writes (IC33 forms the ROM's top address
+line RA). `--ra 0|1` writes that value to all 16 registers E800..E81E before reading; the dump then holds bank 2 (ra 0, blocks 0x80..0xBF) or bank 3
+(ra 1, blocks 0xC0..0xFF). `check` repeats the boundary test offline. The registers are NOT restored afterwards (original value unknown): power-cycle.
+
+Monitor commands sent (ROM 1.03, CLAUDE.md section 4 rule 1): '/', 'M', 'R AAAA NNNN' (read), 'W AAAA NNNN bytes' (inside the scratch page
+0x7B00-0x7BFF; with --ra also one byte 00 or 01 to each even address E800..E81E), 'G AAAA 0000' (ONLY 0x075B = the ROM's own sound start-up, and our
+routine at 0x7B00). Nothing else. The wave ROM and
 the DRAM are only read. The scratch page is saved first and restored at the end. Back up the unit's data first (RAM has no battery anyway).
 
 Usage (Windows 11, repo root; pip install pyserial; PuTTY closed; switch the W-30 on with USER held and release USER when it is on):
-    python -I docs/romdump.py probe  COM3 [--out local/romdump/probe]
-    python -I docs/romdump.py dump   COM3 --out local/romdump          # same --out again = resume; 128 blocks, about 6 minutes
-    python -I docs/romdump.py export --from local/romdump              # offline: one WAV per preset tone + rom_tones.csv
+    python -I docs/romdump.py probe  COM3 [--ra 0|1] [--compare local/romdump]
+    python -I docs/romdump.py dump   COM3 --ra 0                       # -> local/romdump_ra0 (64 blocks, bank 2, about 3 minutes); same --out = resume
+    python -I docs/romdump.py check  --from local/romdump_ra0          # offline: boundary test of the tones of the dumped bank(s)
+    python -I docs/romdump.py export --from local/romdump local/romdump_ra0   # offline: WAV per tone, later folders override earlier ones
 Output goes to local/ (private, never committed; the wave data is Roland factory material).
 """
 from __future__ import annotations
@@ -41,6 +49,7 @@ SCRATCH, SCRATCH_LEN = 0x7B00, 0x100                     # the only RAM written
 ROUTINE, PARAMS = 0x7B00, 0x7BC0                         # routine; its 6 parameter bytes: block, 0, byte offset lo / hi, count lo / hi
 PROMPT_ENTRY = 0x220E                                    # ROM: print '/' and return to the command loop
 TX_HELPER = 0x2306                                       # ROM: send r:1A on the serial port and wait for TI
+RA_REGISTERS = tuple(range(0xE800, 0xE820, 2))           # E800 + 2 x voice, 16 voices: RamNumber bit 0 as written by the OS [C writes, I meaning]
 ROM_SOUND_INIT = 0x075B                                  # ROM API slot 0: sound-chip start-up; the monitor path never calls it (without it the window is dead)
 BLOCK_SAMPLES = 4096
 FIRST_ROM_BLOCK, ROM_BLOCKS = 0x80, 128                  # bank 2 = 0x80..0xBF, bank 3 = 0xC0..0xFF [I]
@@ -168,6 +177,14 @@ class Monitor:
         time.sleep(settle)
         self.sync()
 
+    def set_ra(self, value: int) -> None:
+        """--ra: write 0 or 1 to E800..E81E (one byte each, like the OS voice driver). Not read back (the monitor does not read I/O) and not restored."""
+        if value not in (0, 1):
+            raise MonitorError("RA value must be 0 or 1")
+        for addr in RA_REGISTERS:
+            self.exchange(b"W%04X%04X%02X" % (addr, 1, value), 0)
+            self.sync()
+
     def install_routine(self) -> bytes:
         original = self.read_mem(SCRATCH, SCRATCH_LEN)
         code = wave_routine()
@@ -206,14 +223,14 @@ def roughness(samples: list[int]) -> float:
     return step / dev if dev else 0.0
 
 
-def probe(mon: Monitor, say=print) -> dict:
+def probe(mon: Monitor, say=print, base: int = FIRST_ROM_BLOCK) -> dict:
     rows = []
-    for b in PROBE_BLOCKS:
+    for b in (x for x in PROBE_BLOCKS if x + base <= 0xFF):                           # bank 3 base 0xC0: only blocks 0..63
         ram = [mon.read_samples(b, p, PROBE_RUN) for p in PROBE_POINTS]
-        rom = [mon.read_samples(b + FIRST_ROM_BLOCK, p, PROBE_RUN) for p in PROBE_POINTS]
+        rom = [mon.read_samples(b + base, p, PROBE_RUN) for p in PROBE_POINTS]
         flat = [w for run in rom for w in run]
         verdict = "STALE" if len(set(flat)) <= 1 else "ALIAS" if rom == ram else "DIFFERENT"
-        rows.append({"block": b, "rom_block": b + FIRST_ROM_BLOCK, "verdict": verdict,
+        rows.append({"block": b, "rom_block": b + base, "verdict": verdict,
                      "roughness_rom": round(sum(map(roughness, rom)) / len(rom), 2), "roughness_ram": round(sum(map(roughness, ram)) / len(ram), 2),
                      "rom_first_words": [f"{w:04X}" for w in rom[0][:8]], "ram_first_words": [f"{w:04X}" for w in ram[0][:8]]})
         r = rows[-1]
@@ -242,6 +259,39 @@ def dump(mon: Monitor, out: Path, say=print, first: int = FIRST_ROM_BLOCK, count
         path.write_bytes(b"".join(w.to_bytes(2, "little") for w in words))
         say(f"  block 0x{block:02X} ({n + 1}/{count}) saved, {time.monotonic() - t0:.0f} s")
     assemble(out)
+
+
+def same_as_dump(mon: Monitor, folder: Path, block: int, say=print) -> bool | None:
+    """--compare: is block `block` now the same as in an earlier dump? (tells whether the E800 write changed what the window returns)"""
+    f = folder / "blocks" / f"block_{block:03d}.bin"
+    if not f.exists():
+        say(f"  (no {f} to compare with)")
+        return None
+    old = f.read_bytes()
+    result = all(mon.read_samples(block, p, 64) == [old[2 * (p + i)] | old[2 * (p + i) + 1] << 8 for i in range(64)] for p in (0, 1500, 3500))
+    say(f"  block 0x{block:02X} compared with {folder.name}: " + ("SAME as before - the register write changed nothing" if result else "CHANGED"))
+    return result
+
+
+def check(banks: dict[int, bytes], say=print) -> dict:
+    """Boundary test: a tone should start near 0 and sit next to a break (not a smooth continuation) at the boundary to the next tone of its bank."""
+    tones, result = read_tone_table(), {}
+    for bank, data in sorted(banks.items()):
+        w = lambda i: int.from_bytes(data[2 * i:2 * i + 2], "little", signed=True)   # noqa: E731
+        mine = sorted((t for t in tones if t["bank"] == bank), key=lambda t: t["start"])
+        zero = sum(1 for t in mine if w(t["start"]) == 0)
+        jumps = []
+        for a, b in zip(mine, mine[1:]):
+            if b["start"] == a["stop"] + 1:
+                seg = [w(i) for i in range(max(a["start"], a["stop"] - 2000), a["stop"])]
+                step = sum(abs(x - y) for x, y in zip(seg, seg[1:])) / max(1, len(seg) - 1) or 1
+                jumps.append(abs(w(b["start"]) - w(a["stop"])) / step)
+        jumps.sort()
+        med = round(jumps[len(jumps) // 2], 1) if jumps else None
+        result[bank] = {"tones": len(mine), "start_exactly_zero": zero, "median_boundary_jump": med}
+        say(f"bank {bank}: {len(mine)} tones, start exactly 0: {zero}, median jump at tone boundaries: {med}x the local step "
+            f"(right data: most tones start at exactly 0; wrong data: almost none do. The jump alone proves nothing: it is 0 when a tone ends at 0 too)")
+    return result
 
 
 def assemble(folder: Path) -> dict[int, bytes]:
@@ -276,10 +326,18 @@ def safe(name: str) -> str:
     return "".join(c if c.isalnum() or c in "._+-" else "_" for c in name.strip()).strip("_") or "tone"
 
 
-def export(folder: Path, out: Path, say=print) -> int:
-    banks = {b: (folder / f"bank{b}.bin").read_bytes() for b in (2, 3) if (folder / f"bank{b}.bin").exists()} or assemble(folder)
+def load_banks(folders: list[Path]) -> dict[int, bytes]:
+    banks: dict[int, bytes] = {}
+    for folder in folders:                                                            # later folders override earlier ones
+        found = {b: (folder / f"bank{b}.bin").read_bytes() for b in (2, 3) if (folder / f"bank{b}.bin").exists()} or assemble(folder)
+        banks.update(found)
     if not banks:
-        raise SystemExit(f"no bank2.bin / bank3.bin or blocks/ in {folder}")
+        raise SystemExit("no bank2.bin / bank3.bin or complete blocks/ in " + ", ".join(map(str, folders)))
+    return banks
+
+
+def export(folders: list[Path], out: Path, say=print) -> int:
+    banks = load_banks(folders)
     out.mkdir(parents=True, exist_ok=True)
     rows, written = [], 0
     for t in read_tone_table():
@@ -303,25 +361,50 @@ def export(folder: Path, out: Path, say=print) -> int:
     return written
 
 
+def markdown_table() -> str:
+    """The preset-tone table of README section 13 (python -I docs/romdump.py table)."""
+    lines = ["| # | Name | Bank | Start | Stop | Loop | Loop mode | Rate | Samples | WAV |", "|--:|---|--:|--:|--:|--:|---|---|--:|---|"]
+    for t in read_tone_table():
+        wav = f"{t['number']:02d}_{safe(t['name'])}_bank{t['bank']}.wav"
+        lines.append(f"| {t['number']} | {t['name']} | {t['bank']} | 0x{t['start']:06X} | 0x{t['stop']:06X} | 0x{t['loop']:06X} | {LOOP_MODES[t['loop_mode']]} "
+                     f"| {NOMINAL_RATE[t['rate']] // 1000} kHz | {t['stop'] - t['start'] + 1} | `{wav}` |")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("command", choices=("probe", "dump", "export"))
+    ap.add_argument("command", choices=("probe", "dump", "check", "export", "table"))
     ap.add_argument("port", nargs="?", help="COM port, e.g. COM3 (probe, dump)")
     ap.add_argument("--out", help="output folder (default local/romdump)")
-    ap.add_argument("--from", dest="src", help="export: folder with bank2.bin / bank3.bin or blocks/")
+    ap.add_argument("--from", dest="src", nargs="+", help="check / export: folder(s) with bank2.bin / bank3.bin or blocks/")
+    ap.add_argument("--ra", type=int, choices=(0, 1), help="write this RamNumber bit 0 to E800..E81E before reading (probe, dump); 0 = bank 2, 1 = bank 3")
+    ap.add_argument("--compare", help="probe / dump with --ra: folder of an earlier dump; report whether block 0x80 / 0xC0 changed")
     ap.add_argument("--wait", type=float, default=180.0, help="seconds to wait for the monitor (default 180)")
     ap.add_argument("--force", action="store_true", help="dump even if the probe verdict is not DIFFERENT")
     opt = ap.parse_args(argv)
-    if opt.command == "export":
+    if opt.command == "table":
+        print(markdown_table())
+        return 0
+    if opt.command in ("check", "export"):
         if not opt.src:
-            ap.error("export needs --from FOLDER")
-        export(Path(opt.src), Path(opt.out) if opt.out else Path(opt.src) / "wav")
+            ap.error(f"{opt.command} needs --from FOLDER [FOLDER ...]")
+        folders = [Path(x) for x in opt.src]
+        if opt.command == "check":
+            check(load_banks(folders))
+        else:
+            export(folders, Path(opt.out) if opt.out else folders[-1] / "wav")
         return 0
     if not opt.port:
         ap.error("probe and dump need the COM port")
     import serial                                                                     # pip install pyserial
-    out = Path(opt.out) if opt.out else ROOT / "local" / "romdump"
+    out = Path(opt.out) if opt.out else ROOT / "local" / ("romdump" if opt.ra is None else f"romdump_ra{opt.ra}")
     out.mkdir(parents=True, exist_ok=True)
+    base = FIRST_ROM_BLOCK + (64 if opt.ra == 1 else 0)                               # the OS reads bank b at block 64 x b + k
+    count = ROM_BLOCKS if opt.ra is None else 64
+    tag = out / "ra.txt"
+    if opt.command == "dump" and tag.exists() and tag.read_text().strip() != str(opt.ra):
+        print(f"{out} holds a dump made with --ra {tag.read_text().strip()}; use another --out", file=sys.stderr)
+        return 2
     try:
         ser = serial.Serial(opt.port, BAUD, bytesize=8, parity="N", stopbits=1, timeout=0.05, write_timeout=2)
     except serial.SerialException as exc:
@@ -336,15 +419,25 @@ def main(argv: list[str] | None = None) -> int:
             print("monitor answers; running the ROM sound start-up (G 075B, about 3 s) ...", flush=True)
             mon.rom_init()
             original = mon.install_routine()
-            result = probe(mon)
+            if opt.ra is not None:
+                print(f"writing RamNumber bit 0 = {opt.ra} to E800..E81E ...", flush=True)
+                mon.set_ra(opt.ra)
+            if opt.compare:
+                same_as_dump(mon, Path(opt.compare), base)
+            result = probe(mon, base=base)
+            result["ra"] = opt.ra
             (out / "probe.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
             if opt.command == "dump":
                 if result["verdict"] != "DIFFERENT" and not opt.force:
                     print("not dumping: the probe verdict is not DIFFERENT (use --force to dump anyway)", file=sys.stderr)
                     status = 1
                 else:
-                    dump(mon, out)
-                    print("dump done" if (out / "bank2.bin").exists() and (out / "bank3.bin").exists() else "incomplete: rerun with the same --out to resume")
+                    tag.write_text(str(opt.ra))
+                    dump(mon, out, first=base, count=count)
+                    banks = assemble(out)
+                    print("dump done" if banks else "incomplete: rerun with the same --out to resume")
+                    if banks:
+                        check(banks)
         except KeyboardInterrupt:
             print("stopped by the user (rerun dump with the same --out to resume)")
             status = 1
