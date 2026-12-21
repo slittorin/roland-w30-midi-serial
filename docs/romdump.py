@@ -294,6 +294,34 @@ def check(banks: dict[int, bytes], say=print) -> dict:
     return result
 
 
+def loops_and_coverage(banks: dict[int, bytes], say=print) -> dict:
+    """Loop seam: for forward / alternate loops |sample[Stop] - sample[Loop]| in units of the median step inside the loop (small = Loop is the loop start and
+    Stop the loop end, seamless). Coverage: bank ranges that no preset uses."""
+    import statistics
+    tones, result = read_tone_table(), {}
+    for bank, data in sorted(banks.items()):
+        w = lambda i: int.from_bytes(data[2 * i:2 * i + 2], "little", signed=True)   # noqa: E731
+        seams = []
+        for t in tones:
+            if t["bank"] == bank and t["loop_mode"] in (0, 1):
+                seg = [w(i) for i in range(t["loop"], t["stop"] + 1)]
+                step = statistics.median(abs(x - y) for x, y in zip(seg, seg[1:])) or 1
+                seams.append(abs(w(t["stop"]) - w(t["loop"])) / step)
+        spans, cur, unused = sorted((t["start"], t["stop"]) for t in tones if t["bank"] == bank), -1, []
+        for a, b in spans:
+            if a > cur + 1:
+                unused.append((cur + 1, a - 1))
+            cur = max(cur, b)
+        unused.append((cur + 1, len(data) // 2 - 1))
+        n = sum(b - a + 1 for a, b in unused)
+        seams.sort()
+        result[bank] = {"loops": len(seams), "seam_median": round(seams[len(seams) // 2], 1) if seams else None,
+                        "seam_within_3_steps": sum(1 for x in seams if x <= 3), "unused_samples": n, "unused_ranges": len(unused)}
+        say(f"bank {bank}: {len(seams)} forward/alternate loops, seam median {result[bank]['seam_median']}x step, {result[bank]['seam_within_3_steps']} within 3 steps; "
+            f"{n} samples in {len(unused)} range(s) used by no preset: " + ", ".join(f"0x{a:05X}-0x{b:05X}" for a, b in unused if b - a >= 500))
+    return result
+
+
 def assemble(folder: Path) -> dict[int, bytes]:
     """bank 2 = blocks 128..191, bank 3 = 192..255 -> bank2.bin / bank3.bin (2 bytes per sample, low byte first)."""
     banks = {}
@@ -390,7 +418,9 @@ def main(argv: list[str] | None = None) -> int:
             ap.error(f"{opt.command} needs --from FOLDER [FOLDER ...]")
         folders = [Path(x) for x in opt.src]
         if opt.command == "check":
-            check(load_banks(folders))
+            banks = load_banks(folders)
+            check(banks)
+            loops_and_coverage(banks)
         else:
             export(folders, Path(opt.out) if opt.out else folders[-1] / "wav")
         return 0
