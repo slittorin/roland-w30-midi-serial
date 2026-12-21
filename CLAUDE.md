@@ -45,11 +45,11 @@ Receive: W-30 MIDI OUT → plug A → T1 → R1 220 Ω → 6N138 LED (pins 2→3
 
 ## 4. Safety rules
 
-1. **`M` is the only command for the link tests. The one exception (owner decision 2026-12-21) is `docs/romdump.py`**, which may send `R` (read), `W` only into the scratch page 0x7B00–0x7BFF, and `G` only to 0x075B (the ROM's own sound start-up) and to its own routine at 0x7B00. It never writes the wave ROM or the DRAM. No other monitor command is sent from this folder.
+1. **`M` is the only command for the link tests. The one exception (owner decision 2026-12-21) is `docs/romdump.py`**, which may send `R` (read), `W` only into the scratch page 0x7B00–0x7BFF and, with `--ra`, one byte of 0x00 or 0x01 to each even register E800–E81E (the per-voice RamNumber bit 0 that the OS itself writes; owner approval 2026-12-21, effect on the unit untested), and `G` only to 0x075B (the ROM's own sound start-up) and to its own routine at 0x7B00. It never writes the wave ROM or the DRAM. No other monitor command is sent from this folder.
 2. No plug in or out with the W-30 powered. ESD care. Back up the W-30's user data (samples, sequences) before a monitor session.
 3. The adapter has **no ground connection to the W-30** by design; do not "fix" that.
 4. A bench measurement or a wiring change that alters the design updates `docs/make_diagrams.py` first (data, not the SVGs), regenerates the drawings and README in the same change.
-5. Session logs that may contain the owner's data go in `local/` (private, never committed). Banner text and expected-vs-actual tables are fine in `docs/evidence/`.
+5. Session logs that may contain the owner's data go in `local/` (private, never committed) (the wave-ROM dump in `rom-dump/` is the one deliberate exception: Roland's factory data, published by owner decision 2026-12-21; raw session logs and other captures stay in `local/`). Banner text and expected-vs-actual tables are fine in `docs/evidence/`.
 
 ## 5. Files
 
@@ -59,7 +59,8 @@ Receive: W-30 MIDI OUT → plug A → T1 → R1 220 Ω → 6N138 LED (pins 2→3
 | `docs/make_diagrams.py` | stdlib-only generator and design checker (net list → schematic, breadboard, loopback SVG, DIN pin SVG); `python -I docs/make_diagrams.py [--table]` |
 | `docs/schematic.svg`, `docs/breadboard.svg`, `docs/breadboard_loopback.svg`, `docs/din_pins.svg` | generated — never edit by hand |
 | `docs/rx.py`, `docs/tx.py` | receive / send test scripts (need `pyserial`) |
-| `docs/romdump.py`, `docs/preset_tones.csv` | EXPERIMENTAL, not yet run on the unit: probe / dump / export of the preset wave ROM (IC29 / IC30, wave-RAM blocks 0x80–0xFF `[H]`, not the 16 KB boot ROM); the CSV is the 64-preset tone table (name, bank, Start/Stop/Loop, loop mode, rate) copied from the owner's reverse-engineering notes (OS 1.10 page A=1, `[I]`) |
+| `docs/romdump.py`, `docs/preset_tones.csv` | probe / dump / check / export / table of the preset wave ROM (IC29 / IC30, not the 16 KB boot ROM); worked on the unit 2026-12-21 `[C]`; the CSV is the 64-preset tone table copied from the owner's RE notes (OS 1.10 page A=1, `[I]`) |
+| `rom-dump/` | the dump (`bank2.bin`, `bank3.bin`, `SHA256SUMS`) and 64 WAVs (README §13); Roland's factory data, published by owner decision |
 | `docs/evidence/` | dated bench evidence with certainty tags |
 
 ## 6. Current state (update at every stopping point)
@@ -67,6 +68,7 @@ Receive: W-30 MIDI OUT → plug A → T1 → R1 220 Ω → 6N138 LED (pins 2→3
 - Parts: all components at home (owner, 2026-11-01). Whether the optional 74HCT125N (Variant B) was bought, and whether D1 is a 1N4001 or a 1N4148, is not recorded; its stripe is grey `[C]`.
 - Built and bench-tested by the owner (2026-11-03) `[C]`: loopback passes (fails with LB2 removed); module RXD idles at 5.2 V; PC chain returns `90 3c 40` in Python; a Focusrite MIDI OUT was received through plug A (`docs/rx.py`); the W-30 (OS 1.07 from SCSI, booted normally) sends keys to `rx.py` and PuTTY; a MIDI note sent with `docs/tx.py` played on the W-30 after the plug-B wires were swapped; the ROM monitor starts with USER held and answers `M` (full reply in the evidence file).
 - Evidence file: `docs/evidence/l2_link_bench_2026-11-03.md`.
+- Wave ROM dumped (2026-12-21) `[C]`: bank 2 and bank 3 of the preset wave ROM read through the monitor (C011 0x80–0xBF, bank = E800 + 2 × voice), 64 WAVs exported, owner: sounds great. Files in `rom-dump/`, method in README §13, evidence `docs/evidence/rom_dump_2026-12-21.md`. Open: true sample rate, Loop meaning.
 - Open, by choice: no DIN-cable continuity check (skipped by the owner); a red–black 5 V measurement on the module is not recorded.
 
 ## 7. Next tasks (suggested order)

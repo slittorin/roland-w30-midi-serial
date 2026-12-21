@@ -23,6 +23,8 @@ against a datasheet in this project.
 | Booting with USER held starts the ROM monitor | confirmed by the owner |
 | Monitor `M` command over the link | answers with `ESC[21m  i8096 MT MONITER  Ver 4.0   [ ON LINE ]ESC[22m`, then `0A 0D` and `/` (PuTTY log, owner, 2026-11-03) |
 
+**Update 2026-12-21:** the link was then used to dump the preset wave ROM and export the 64 factory sounds as WAV files (section 13, folder `rom-dump/`) `[C]` (owner listened).
+
 So the adapter works in both directions with the W-30. The first W-30 receive attempts, which showed nothing, were most
 likely made while the W-30 was not booted normally (not proven).
 
@@ -394,6 +396,8 @@ commands are out of scope for this README and are deliberately not described.
 | `docs/breadboard_loopback.svg` | loopback test variant |
 | `docs/din_pins.svg` | DIN-5 plug pin positions (section 4.2) |
 | `docs/rx.py`, `docs/tx.py` | receive / send test scripts (section 7.3) |
+| `docs/romdump.py`, `docs/preset_tones.csv` | probe / dump / check / export of the preset wave ROM (section 13) |
+| `rom-dump/` | the dumped wave ROM (`bank2.bin`, `bank3.bin`, `SHA256SUMS`) and one WAV per preset sound (section 13) |
 
 Regenerate and re-check: `python -I docs/make_diagrams.py` (add `--table` to print the hole table). Edit the data at the top of the script, never the SVG files.
 
@@ -412,3 +416,134 @@ Regenerate and re-check: `python -I docs/make_diagrams.py` (add `--table` to pri
 * FTDI, VCP driver page: Windows 10/11 support, version 2.12.36.20 — verified by fetching.
 * MIDI 1.0 electrical circuit (220 Ω / 270 Ω / 6N138 / protection diode): general knowledge, not re-checked against the specification in this project.
 * DIN pin order, diode stripe direction, 6N138 pinout, USER-at-power-on entry of the monitor, the `M` reply: confirmed by the owner (2026-11-03); evidence in `docs/evidence/l2_link_bench_2026-11-03.md`.
+
+---
+
+## 13. Preset wave ROM dump (done 2026-12-21)
+
+The W-30 plays 64 factory "preset" sounds (tones 33–96) from a wave ROM that is **not** the 16 KB boot ROM: IC29 / IC30 (Sharp LH534145 / LH534146) on the main board.
+With the adapter of this folder, the ROM monitor and `docs/romdump.py` the whole wave ROM was read out and split into one WAV file per sound.
+Certainty: the dump was made on the owner's unit and the owner listened to the exported WAVs and reports that they **sound great** `[C]` (owner, 2026-12-21; no systematic sound-by-sound comparison is recorded); the explanations of *why* it works are `[I]` / `[H]` as marked.
+
+### 13.1 Where the files are
+
+| Path | What |
+|---|---|
+| `rom-dump/bank2.bin`, `rom-dump/bank3.bin` | raw dump, 524,288 bytes each = 262,144 samples × 2 bytes (little-endian 16-bit word: 12-bit signed sample in the upper bits, low nibble 0). Bank 2 = RamNumber 2, bank 3 = RamNumber 3 |
+| `rom-dump/SHA256SUMS` | SHA-256 of both files (`sha256sum -c SHA256SUMS`) |
+| `rom-dump/wav/*.wav` | one 16-bit mono WAV per preset sound (64 files, 712,135 samples in all), loop points in a `smpl` chunk for the forward / alternate loops |
+| `rom-dump/wav/rom_tones.csv` | the table below as CSV, with the WAV name per row |
+| `docs/preset_tones.csv` | the same table as the input of the export script |
+| `docs/evidence/rom_dump_2026-12-21.md` | what was run, what was measured, certainty tags |
+
+**Copyright:** the sound data is Roland's factory material. It is published here for research and preservation of the owner's own unit; the rights stay with Roland, and the files will be removed on request.
+
+### 13.2 How the ROM was read
+
+1. Hold **USER** at power-on: the W-30 starts its ROM monitor (section 8, Test 2b). Release USER once the unit is on.
+2. `romdump.py` first runs the ROM's own sound start-up (`G 075B`, about 1 s). Without it the wave memory window returns stale data `[C]` (owner's earlier runs).
+3. It installs a 54-byte routine in the monitor's scratch RAM (0x7B00). The routine does what the OS does to read wave memory: write the block number to the block register `0xC011`, one read of `0xE001 + 2n` as address strobe, then read `0xC809` / `0xC80B` (low / high byte) per sample and send them to the PC. The unit's own code does the work; the PC only reads.
+4. **Blocks 0x80–0xFF reach the ROM.** The DRAM wave RAM is blocks 0–127; the OS forms the block value as bank × 64 + block, and the presets use banks 2 and 3. Reading 0x80–0xFF returned data that is not a copy of the DRAM and is smooth like audio `[C]` (probe output, 2026-12-21).
+5. **C011 bit 6 does not choose the bank** (0x80 + k and 0xC0 + k returned identical data) `[C]`.
+6. **The bank is chosen by the per-voice registers E800 + 2 × voice** (16 even addresses E800–E81E), which hold RamNumber bit 0 in the OS. Writing 0 to all of them and reading 0x80–0xBF gives bank 2, writing 1 gives bank 3: after the write block 0x80 changed `[C]`, and a second bank-3 dump was byte-identical to the first `[C]`. Why (schematic reading): IC33 forms the ROM's top address line from this register `[H]`.
+7. Per bank: 64 blocks × 4,096 samples, about 3 minutes at 31,250 baud, one file per block, resumable.
+
+Cross-check without listening `[I]`: the OS's preset table gives each sound a Start index inside its bank. With the right bank, 27 of 34 bank-2 sounds and 23 of 30 bank-3 sounds begin at exactly sample value 0; with the wrong bank only 1 of 34 did. `python -I docs/romdump.py check --from rom-dump` reproduces these numbers.
+
+### 13.3 How the sounds were cut
+
+* The preset table (below) comes from the OS 1.10 system disk, page A = 1, tone blocks 0x8E00–0xADFF: name, RamNumber (= bank), Start, Stop, Loop, loop mode, rate `[I]` (the same data is in OS 1.06 and 1.07). It is not read from the unit: in monitor mode that RAM is empty.
+* Sound = samples **Start … Stop inclusive** of its bank; the next sound starts at Stop + 1 `[I]`. Several presets share the same range (for example DryTom 1 / 2, agogo HI / LO); they are separate WAVs with the same audio.
+* WAV: the 16-bit word as signed PCM, **30,000 Hz** for Rate 0 and 15,000 Hz for Rate 1. These rates are **nominal**; the true sample rate is probably 30.72 / 15.36 kHz `[H]`, so pitch in the WAVs is about 2.4 % low.
+* Loop: for loop mode forward and alternate a `smpl` loop from Loop to Stop is written. Loop = loop start is an assumption `[H]`; loop mode "one shot" and "reverse" get no loop chunk.
+
+### 13.4 The preset tone table
+
+Source of truth: `docs/preset_tones.csv` (`python -I docs/romdump.py table` prints this table). Start, Stop and Loop are sample indices inside the bank, in hex.
+
+| # | Name | Bank | Start | Stop | Loop | Loop mode | Rate | Samples | WAV |
+|--:|---|--:|--:|--:|--:|---|---|--:|---|
+| 33 | LMK 1 | 2 | 0x000000 | 0x000D38 | 0x000000 | one shot | 30 kHz | 3385 | `33_LMK_1_bank2.wav` |
+| 34 | Room K1 | 2 | 0x02CA3E | 0x02EC3D | 0x02CA3E | one shot | 30 kHz | 8704 | `34_Room_K1_bank2.wav` |
+| 35 | E.kik 1 | 3 | 0x000000 | 0x00247C | 0x000000 | one shot | 30 kHz | 9341 | `35_E.kik_1_bank3.wav` |
+| 36 | jazkrack | 2 | 0x000D39 | 0x004739 | 0x000D39 | one shot | 30 kHz | 14849 | `36_jazkrack_bank2.wav` |
+| 37 | Mach sn1 | 2 | 0x02602E | 0x027B34 | 0x02602E | one shot | 30 kHz | 6919 | `37_Mach_sn1_bank2.wav` |
+| 38 | Mach sn2 | 2 | 0x02393E | 0x02602D | 0x02393E | one shot | 30 kHz | 9968 | `38_Mach_sn2_bank2.wav` |
+| 39 | snaroom1 | 2 | 0x027B35 | 0x02CA3D | 0x027B35 | one shot | 30 kHz | 20233 | `39_snaroom1_bank2.wav` |
+| 40 | snap sn1 | 3 | 0x00247D | 0x00627D | 0x00247D | one shot | 30 kHz | 15873 | `40_snap_sn1_bank3.wav` |
+| 41 | Verb Sn1 | 3 | 0x00627E | 0x00C17E | 0x00627E | one shot | 30 kHz | 24321 | `41_Verb_Sn1_bank3.wav` |
+| 42 | sidestik | 3 | 0x00C17F | 0x00F77F | 0x00C17F | one shot | 30 kHz | 13825 | `42_sidestik_bank3.wav` |
+| 43 | 505rim | 2 | 0x020C1C | 0x02120C | 0x020C1C | one shot | 30 kHz | 1521 | `43_505rim_bank2.wav` |
+| 44 | RoomTom2 | 2 | 0x00473A | 0x009642 | 0x00473A | one shot | 30 kHz | 20233 | `44_RoomTom2_bank2.wav` |
+| 45 | RoomTom1 | 2 | 0x03B3C7 | 0x03FBC7 | 0x03B3C7 | one shot | 30 kHz | 18433 | `45_RoomTom1_bank2.wav` |
+| 46 | DryTom 2 | 2 | 0x02EC3E | 0x033F16 | 0x02EC3E | one shot | 30 kHz | 21209 | `46_DryTom_2_bank2.wav` |
+| 47 | DryTom1 | 2 | 0x02EC3E | 0x033F16 | 0x02EC3E | one shot | 30 kHz | 21209 | `47_DryTom1_bank2.wav` |
+| 48 | hihat-OP | 3 | 0x00F780 | 0x01577F | 0x00F780 | one shot | 30 kHz | 24576 | `48_hihat-OP_bank3.wav` |
+| 49 | hihat-CL | 3 | 0x00F8D6 | 0x01577F | 0x00FB82 | one shot | 30 kHz | 24234 | `49_hihat-CL_bank3.wav` |
+| 50 | crash 1 | 2 | 0x009727 | 0x012477 | 0x00FD76 | alternate | 30 kHz | 36177 | `50_crash_1_bank2.wav` |
+| 51 | ride1 | 2 | 0x012478 | 0x01B37D | 0x019B2C | alternate | 30 kHz | 36614 | `51_ride1_bank2.wav` |
+| 52 | conga-HI | 2 | 0x01B37E | 0x01D060 | 0x01C964 | forward | 30 kHz | 7395 | `52_conga-HI_bank2.wav` |
+| 53 | conga-LO | 2 | 0x01D061 | 0x02001C | 0x01FC6D | forward | 30 kHz | 12220 | `53_conga-LO_bank2.wav` |
+| 54 | congaMUT | 2 | 0x035713 | 0x0362CB | 0x035713 | one shot | 30 kHz | 3001 | `54_congaMUT_bank2.wav` |
+| 55 | cabasa1 | 2 | 0x02001D | 0x02091A | 0x02001D | one shot | 30 kHz | 2302 | `55_cabasa1_bank2.wav` |
+| 56 | clave 1 | 2 | 0x02091B | 0x020C1B | 0x02098D | one shot | 30 kHz | 769 | `56_clave_1_bank2.wav` |
+| 57 | cowbell1 | 2 | 0x02120D | 0x022974 | 0x02127F | one shot | 30 kHz | 5992 | `57_cowbell1_bank2.wav` |
+| 58 | agogo-HI | 2 | 0x033F17 | 0x035712 | 0x033F17 | one shot | 30 kHz | 6140 | `58_agogo-HI_bank2.wav` |
+| 59 | agogo-LO | 2 | 0x033F17 | 0x035712 | 0x033F17 | one shot | 30 kHz | 6140 | `59_agogo-LO_bank2.wav` |
+| 60 | tamb 1 | 2 | 0x0362CC | 0x037A1C | 0x03633E | one shot | 30 kHz | 5969 | `60_tamb_1_bank2.wav` |
+| 61 | clap808 | 2 | 0x022975 | 0x02393D | 0x022975 | one shot | 30 kHz | 4041 | `61_clap808_bank2.wav` |
+| 62 | 808cb1 | 2 | 0x037A1D | 0x039C1D | 0x037A1D | one shot | 30 kHz | 8705 | `62_808cb1_bank2.wav` |
+| 63 | 808hh1 | 2 | 0x039C1E | 0x03A5BE | 0x039C1E | one shot | 30 kHz | 2465 | `63_808hh1_bank2.wav` |
+| 64 | 808sd1 | 2 | 0x03A54D | 0x03B3C6 | 0x03A5BF | one shot | 30 kHz | 3706 | `64_808sd1_bank2.wav` |
+| 65 | Slap 3A | 3 | 0x0164F3 | 0x018A12 | 0x01873C | forward | 30 kHz | 9504 | `65_Slap_3A_bank3.wav` |
+| 66 | Slap 3B | 3 | 0x018A85 | 0x01ACBD | 0x01AA9D | forward | 30 kHz | 8761 | `66_Slap_3B_bank3.wav` |
+| 67 | Pop 1 | 3 | 0x01AD12 | 0x01DBB8 | 0x01D361 | forward | 30 kHz | 11943 | `67_Pop_1_bank3.wav` |
+| 68 | Thumb B1 | 3 | 0x01DBB9 | 0x022F28 | 0x0220D2 | forward | 30 kHz | 21360 | `68_Thumb_B1_bank3.wav` |
+| 69 | Slap B1 | 3 | 0x022F29 | 0x028C48 | 0x027C50 | forward | 30 kHz | 23840 | `69_Slap_B1_bank3.wav` |
+| 70 | P.Bass1 | 3 | 0x028C49 | 0x029F80 | 0x0299D4 | forward | 30 kHz | 4920 | `70_P.Bass1_bank3.wav` |
+| 71 | P.Bass2 | 3 | 0x029F81 | 0x02B3A2 | 0x02B20F | forward | 30 kHz | 5154 | `71_P.Bass2_bank3.wav` |
+| 72 | fretles1 | 3 | 0x02B4D3 | 0x02E387 | 0x02E33B | forward | 30 kHz | 11957 | `72_fretles1_bank3.wav` |
+| 73 | fretles2 | 3 | 0x02E388 | 0x02F954 | 0x02F717 | forward | 30 kHz | 5581 | `73_fretles2_bank3.wav` |
+| 74 | fretles3 | 3 | 0x02F955 | 0x0307E9 | 0x030711 | forward | 30 kHz | 3733 | `74_fretles3_bank3.wav` |
+| 75 | MIDIbs1 | 3 | 0x0307EA | 0x0322C0 | 0x032153 | forward | 30 kHz | 6871 | `75_MIDIbs1_bank3.wav` |
+| 76 | Mini Bs1 | 3 | 0x032F39 | 0x033A63 | 0x03378D | forward | 30 kHz | 2859 | `76_Mini_Bs1_bank3.wav` |
+| 77 | SuperBs1 | 3 | 0x035D49 | 0x036A97 | 0x0368CA | forward | 30 kHz | 3407 | `77_SuperBs1_bank3.wav` |
+| 78 | EPiano1 | 3 | 0x036E16 | 0x037967 | 0x0378F4 | forward | 30 kHz | 2898 | `78_EPiano1_bank3.wav` |
+| 79 | EPiano2 | 3 | 0x039258 | 0x039D95 | 0x039D5C | forward | 30 kHz | 2878 | `79_EPiano2_bank3.wav` |
+| 80 | steamPAD | 3 | 0x03D565 | 0x03F6B2 | 0x03DE34 | forward | 30 kHz | 8526 | `80_steamPAD_bank3.wav` |
+| 81 | jx10-1 | 3 | 0x039EDA | 0x03D564 | 0x03B0E6 | alternate | 30 kHz | 13963 | `81_jx10-1_bank3.wav` |
+| 82 | saw1 | 3 | 0x015780 | 0x015AAD | 0x0157D5 | forward | 30 kHz | 814 | `82_saw1_bank3.wav` |
+| 83 | saw2 | 3 | 0x015AAE | 0x015D96 | 0x015AD9 | forward | 30 kHz | 745 | `83_saw2_bank3.wav` |
+| 84 | square1 | 3 | 0x015D97 | 0x0161B7 | 0x015D9C | forward | 30 kHz | 1057 | `84_square1_bank3.wav` |
+| 85 | square2 | 3 | 0x0161B8 | 0x0164C6 | 0x0161BC | forward | 30 kHz | 783 | `85_square2_bank3.wav` |
+| 86 | Agojo 1 | 2 | 0x033F00 | 0x0340CC | 0x034098 | forward | 30 kHz | 461 | `86_Agojo_1_bank2.wav` |
+| 87 | RevrsTom | 2 | 0x003A50 | 0x0096B4 | 0x005106 | reverse | 30 kHz | 23653 | `87_RevrsTom_bank2.wav` |
+| 88 | snRevrs1 | 3 | 0x00627E | 0x00C17E | 0x00627E | reverse | 30 kHz | 24321 | `88_snRevrs1_bank3.wav` |
+| 89 | gongola | 2 | 0x0096B5 | 0x012477 | 0x01090A | alternate | 30 kHz | 36291 | `89_gongola_bank2.wav` |
+| 90 | tamb 2 | 2 | 0x03633E | 0x0379AA | 0x036D7C | alternate | 30 kHz | 5741 | `90_tamb_2_bank2.wav` |
+| 91 | Fat k1 | 3 | 0x000000 | 0x00247C | 0x0000E4 | one shot | 30 kHz | 9341 | `91_Fat_k1_bank3.wav` |
+| 92 | RoomTom3 | 2 | 0x00473A | 0x009642 | 0x00473A | one shot | 30 kHz | 20233 | `92_RoomTom3_bank2.wav` |
+| 93 | DynaTom1 | 2 | 0x00473A | 0x009642 | 0x00473A | one shot | 30 kHz | 20233 | `93_DynaTom1_bank2.wav` |
+| 94 | Picolo S | 2 | 0x000D39 | 0x004739 | 0x000D39 | one shot | 30 kHz | 14849 | `94_Picolo_S_bank2.wav` |
+| 95 | Grungo1 | 2 | 0x00A0EC | 0x00A648 | 0x00A4EE | forward | 30 kHz | 1373 | `95_Grungo1_bank2.wav` |
+| 96 | EP Pad 1 | 3 | 0x038270 | 0x03908F | 0x038CF7 | forward | 30 kHz | 3616 | `96_EP_Pad_1_bank3.wav` |
+
+### 13.5 Reproduce or repeat it
+
+```
+# W-30 off, USER held, switch on, release USER; PuTTY closed; pip install pyserial
+python -I docs/romdump.py probe COM3 --ra 0                 # can the window read the ROM? (writes E800..E81E = 0)
+python -I docs/romdump.py dump  COM3 --ra 0                 # bank 2 -> local/romdump_ra0   (about 3 min)
+python -I docs/romdump.py dump  COM3 --ra 1                 # bank 3 -> local/romdump_ra1
+python -I docs/romdump.py check --from local/romdump_ra0 local/romdump_ra1
+python -I docs/romdump.py export --from local/romdump_ra0 local/romdump_ra1 --out local/wav
+```
+
+Power-cycle the W-30 afterwards: the E800 registers are left at the last value written (their original value is unknown). The script sends only `/`, `M`, `R`, `W` (scratch RAM 0x7B00–0x7BFF; with `--ra` one byte each to E800–E81E) and `G` (0x075B and its own routine); it never writes the wave ROM or the DRAM, and it restores the scratch page. Back up the unit's data first.
+
+### 13.6 Open points
+
+* The sample rate (30,000 vs 30.72 kHz) and the meaning of Loop are not measured.
+* Why E800 selects the bank, and what the power-up value of these registers is, is not traced.
+* 7 of 34 bank-2 and 7 of 30 bank-3 sounds do not start at exactly 0; this was not investigated (they sound right to the owner as far as listened).
+* Only this unit (boot ROM 1.03) was used; other units or ROM versions were not tried. The wave ROM content is assumed to be the same in all W-30s `[H]`.
