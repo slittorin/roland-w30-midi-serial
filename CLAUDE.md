@@ -45,7 +45,7 @@ Receive: W-30 MIDI OUT → plug A → T1 → R1 220 Ω → 6N138 LED (pins 2→3
 
 ## 4. Safety rules
 
-1. **Only `M` is in scope.** Do not send other monitor commands from this folder.
+1. **`M` is the only command for the link tests. The one exception (owner decision 2026-12-21) is `docs/romdump.py`**, which may send `R` (read), `W` only into the scratch page 0x7B00–0x7BFF, and `G` only to 0x075B (the ROM's own sound start-up) and to its own routine at 0x7B00. It never writes the wave ROM or the DRAM. No other monitor command is sent from this folder.
 2. No plug in or out with the W-30 powered. ESD care. Back up the W-30's user data (samples, sequences) before a monitor session.
 3. The adapter has **no ground connection to the W-30** by design; do not "fix" that.
 4. A bench measurement or a wiring change that alters the design updates `docs/make_diagrams.py` first (data, not the SVGs), regenerates the drawings and README in the same change.
@@ -59,6 +59,7 @@ Receive: W-30 MIDI OUT → plug A → T1 → R1 220 Ω → 6N138 LED (pins 2→3
 | `docs/make_diagrams.py` | stdlib-only generator and design checker (net list → schematic, breadboard, loopback SVG, DIN pin SVG); `python -I docs/make_diagrams.py [--table]` |
 | `docs/schematic.svg`, `docs/breadboard.svg`, `docs/breadboard_loopback.svg`, `docs/din_pins.svg` | generated — never edit by hand |
 | `docs/rx.py`, `docs/tx.py` | receive / send test scripts (need `pyserial`) |
+| `docs/romdump.py`, `docs/preset_tones.csv` | EXPERIMENTAL, not yet run on the unit: probe / dump / export of the preset wave ROM (IC29 / IC30, wave-RAM blocks 0x80–0xFF `[H]`, not the 16 KB boot ROM); the CSV is the 64-preset tone table (name, bank, Start/Stop/Loop, loop mode, rate) copied from the owner's reverse-engineering notes (OS 1.10 page A=1, `[I]`) |
 | `docs/evidence/` | dated bench evidence with certainty tags |
 
 ## 6. Current state (update at every stopping point)
@@ -90,4 +91,7 @@ python -I docs/make_diagrams.py            # regenerate + check the SVGs
 python -I docs/make_diagrams.py --table    # print the hole-by-hole table for README §5
 python -I docs/rx.py COM3                  # print received bytes as hex (60 s)
 python -I docs/tx.py COM3 [channel|all]    # send a test note
+python -I docs/romdump.py probe COM3       # EXPERIMENTAL: can the CPU window read the wave ROM? (USER held at power-on)
+python -I docs/romdump.py dump COM3 --out local/romdump       # only if the probe says DIFFERENT
+python -I docs/romdump.py export --from local/romdump         # offline: WAV per preset tone
 ```
